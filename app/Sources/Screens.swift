@@ -109,21 +109,6 @@ struct SpotlightView: View {
     }
 }
 
-/// Conversations Claude Code (à traiter avec Claude Code fermé) et caches.
-struct ClaudeView: View {
-    var body: some View {
-        ListScreen(title: "Claude Code", list: ["list", "convs"], columnCount: 5, idColumn: 2,
-                   columns: [ScreenColumn(title: "Date", index: 0, width: 140),
-                             ScreenColumn(title: "Projet", index: 1, width: 200),
-                             ScreenColumn(title: "Résumé", index: 3)],
-                   actions: [ScreenAction(title: "Mettre à la Corbeille", command: "conv-trash",
-                                          confirm: "Mettre la sélection à la Corbeille ?"),
-                             ScreenAction(title: "Vider les caches Claude Code", command: "claude-cache",
-                                          confirm: "Vider les caches Claude Code ?", needsSelection: false)],
-                   note: ["text", "claude-notice"])
-    }
-}
-
 struct ZshHistoryView: View {
     var body: some View {
         CommandScreen(title: "Vider l'historique du terminal",

@@ -99,8 +99,7 @@ final class AppState: ObservableObject {
         "Exclusions", "Analyse", "Retirer l'exclusion", "Exclure…", "Dossier encore sauvegardé", "Exclure de Time Machine",
         "Différences avec la sauvegarde précédente", "Index Spotlight", "Retirer la partie Intel d'une app", "Gain",
         "Retirer la partie Intel", "Modifier la sélection ? Une sauvegarde va dans la Corbeille.", "Disque",
-        "État de l'index", "Reconstruire l'index", "Claude Code", "Date", "Projet", "Résumé",
-        "Vider les caches Claude Code", "Vider les caches Claude Code ?", "Vider l'historique du terminal",
+        "État de l'index", "Reconstruire l'index", "Vider l'historique du terminal",
         "Vider l'historique du terminal ?", "Ajouter…",
     ]
 

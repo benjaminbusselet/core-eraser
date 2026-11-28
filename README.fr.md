@@ -16,7 +16,6 @@ Une alternative légère et lisible aux fonctions de nettoyage d'apps comme Pear
 | Nettoyage | `user-clean`, `dev-clean`, `system-clean` |
 | Stockage et sauvegarde | `timemachine` (état, exclusions, place de chaque sauvegarde, différences), `spotlight` |
 | Réseau | `network` (diagnostic, test DNS, test de débit) |
-| Claude Code | `conv-list`, `conv --all`, `claude-cache`, `all` |
 | Confidentialité | `zsh-history` |
 | Réglages | `exclude`, `sentinel on/off`, `tm-clean on/off`, `lang en/fr` |
 
@@ -35,7 +34,7 @@ Une alternative légère et lisible aux fonctions de nettoyage d'apps comme Pear
 ## Prérequis
 
 - macOS, avec le `bash` 3.2 fourni. Rien à installer.
-- Facultatif : [Homebrew](https://brew.sh) (`brew-manage`, `updates`, `dev-clean`), `jq` (`conv-list`).
+- Facultatif : [Homebrew](https://brew.sh) (`brew-manage`, `updates`, `dev-clean`).
 - Certains dossiers (`~/Library/Containers`, la Corbeille) peuvent exiger l'**accès complet au disque** pour Terminal : Réglages Système > Confidentialité et sécurité > Accès complet au disque.
 
 ## Installation
@@ -72,7 +71,6 @@ Raccourci facultatif dans `~/.zshrc` : `alias eraser='/chemin/vers/core-eraser/c
 - `tm-clean` se lance au montage du disque, en même temps que la sauvegarde Time Machine : cette première sauvegarde peut encore contenir les caches.
 - `updates` ne compare les versions que des apps Homebrew, Sparkle et App Store ; une version bêta peut être signalée à tort comme en retard.
 - `lipo-app` remplace la signature de l'app par une signature locale : mises à jour automatiques et autorisations peuvent en souffrir (un avertissement s'affiche).
-- Les commandes Claude Code lisent l'organisation interne de `~/.claude`, vérifiée avec Claude Code 2.1.323. Une autre version peut l'avoir changée (un avertissement s'affiche).
 
 ## Tests
 

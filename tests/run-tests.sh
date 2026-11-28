@@ -19,12 +19,12 @@ check() {   # check "description" commande...
 # Dossier perso temporaire, détruit en fin de test
 new_home() {
     T=$(mktemp -d)
-    mkdir -p "$T/.claude" "$T/.Trash" "$T/Library/Preferences" "$T/Applications"
+    mkdir -p "$T/.Trash" "$T/Library/Preferences" "$T/Applications"
 }
 end_home() { rm -rf "$T"; }
 
 # Lance le script dans le dossier perso temporaire, en anglais
-run() { HOME="$T" CLAUDE_CONFIG_DIR="$T/.claude" TMPDIR_CLAUDE="$T/tmpc" TOOLS_LANG="${LANG_TEST:-en}" "$SCRIPT" "$@" 2>&1; }
+run() { HOME="$T" TOOLS_LANG="${LANG_TEST:-en}" "$SCRIPT" "$@" 2>&1; }
 
 # Charge les fonctions du script sans le lancer
 lib() { HOME="$T" TOOLS_LANG=en CORE_ERASER_LIB=1 bash -c "source \"$SCRIPT\"; $1"; }
@@ -64,7 +64,7 @@ app_missing=$(perl -e '
     local $/; open my $f, "<", $ARGV[0]; my $s = <$f>; open my $g, "<", $ARGV[1]; my $w = <$g>;
     my %cat; if ($s =~ /^i18n_catalog\(\) \{\n(.*?)^\}/ms) { for (split /\n/, $1) { $cat{$1} = 1 if /^([^\t]*)\t/ } }
     my ($keys) = $w =~ /static let keys = \[(.*?)\]/s;
-    while ($keys =~ /"((?:[^"\\]|\\.)*)"/g) { my $k = $1; next if $k =~ /^(Time Machine|Claude Code|App|Maintenance|Type|Version)$/; print "app sans traduction : $k\n" unless $cat{$k} }
+    while ($keys =~ /"((?:[^"\\]|\\.)*)"/g) { my $k = $1; next if $k =~ /^(Time Machine|App|Maintenance|Type|Version)$/; print "app sans traduction : $k\n" unless $cat{$k} }
     ' "$SCRIPT" "$ROOT/app/Sources/Script.swift")
 check "chaque texte de l'app a une traduction anglaise" test -z "$app_missing"
 [ -z "$app_missing" ] || printf '%s\n' "$app_missing" | sed 's/^/        /'
@@ -148,12 +148,10 @@ check "l'élément coché est vidé" test ! -e "$T/Library/Logs/drop.me"
 check "l'élément décoché reste" test -e "$T/Library/Logs/keep.me/a.log"
 end_home
 
-echo "7. Mac sans Claude Code"
+echo "7. Version et Spotlight"
 new_home
-rmdir "$T/.claude"
 check "--version affiche la version" grep -q "^core-eraser [0-9]*\.[0-9]*\.[0-9]*$" <<< "$(run --version)"
-check "une commande ordinaire fonctionne sans ~/.claude" grep -q "Index state" <<< "$(echo "" | run spotlight)"
-check "une commande Claude Code signale le dossier manquant" grep -q "Folder not found" <<< "$(run conv-list)"
+check "spotlight affiche l'état de l'index" grep -q "Index state" <<< "$(echo "" | run spotlight)"
 end_home
 
 echo "8. Mode api (piloté par l'app, sans question)"
@@ -236,13 +234,11 @@ api tm-exclude-add "$T/absent" >/dev/null; rc=$?
 check "tm-exclude-add sur un chemin absent : refusé" test "$rc" -eq 2
 api lipo-app "$T/Applications/Absent.app" >/dev/null; rc=$?
 check "lipo-app sur une app hors liste : refusé" test "$rc" -eq 2
-api conv-trash not-an-id >/dev/null; rc=$?
-check "conv-trash sur un id invalide : refusé" test "$rc" -ne 0
 printf 'ls\n' > "$T/.zsh_history"
 api zsh-history >/dev/null
 check "zsh-history : historique remplacé par un fichier vide" test -f "$T/.zsh_history" -a ! -s "$T/.zsh_history"
 # Menu : une tâche interrompue (numéro invalide) ramène au menu ; « Quitter » ferme le script
-out=$(printf '5\n1\n7\n\n9\n' | HOME="$T" TOOLS_LANG=en "$SCRIPT" 2>&1)
+out=$(printf '5\n1\n7\n\n8\n' | HOME="$T" TOOLS_LANG=en "$SCRIPT" 2>&1)
 check "menu : retour au menu après une tâche, puis Quitter" test "$(grep -c 'choose a category' <<< "$out")" -eq 2 -a -n "$(grep Goodbye <<< "$out")"
 api list inconnu >/dev/null; rc=$?
 check "demande inconnue : code 2" test "$rc" -eq 2

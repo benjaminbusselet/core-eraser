@@ -16,7 +16,6 @@ A lightweight, readable alternative to the cleaning parts of apps like Pearclean
 | Cleanup | `user-clean`, `dev-clean`, `system-clean` |
 | Storage and backup | `timemachine` (status, exclusions, size of each backup, differences), `spotlight` |
 | Network | `network` (diagnostics, DNS test, speed test) |
-| Claude Code | `conv-list`, `conv --all`, `claude-cache`, `all` |
 | Privacy | `zsh-history` |
 | Settings | `exclude`, `sentinel on/off`, `tm-clean on/off`, `lang en/fr` |
 
@@ -35,7 +34,7 @@ Run `./core-eraser.sh -h` for the full list.
 ## Requirements
 
 - macOS with the built-in `bash` 3.2. Nothing to install.
-- Optional: [Homebrew](https://brew.sh) (`brew-manage`, `updates`, `dev-clean`), `jq` (`conv-list`).
+- Optional: [Homebrew](https://brew.sh) (`brew-manage`, `updates`, `dev-clean`).
 - Some folders (`~/Library/Containers`, the Trash) may require **Full Disk Access** for Terminal: System Settings > Privacy & Security > Full Disk Access.
 
 ## Install
@@ -72,7 +71,6 @@ Optional shortcut in `~/.zshrc`: `alias eraser='/path/to/core-eraser/core-eraser
 - `tm-clean` runs when the disk is mounted, at the same time as the Time Machine backup: that first backup may still include the caches.
 - `updates` compares versions only for Homebrew, Sparkle and App Store apps; beta versions may be reported as outdated.
 - `lipo-app` replaces the app signature with a local one: automatic updates and permissions may be affected (a warning is shown).
-- The Claude Code commands read the internal layout of `~/.claude`, checked with Claude Code 2.1.323. Another version may change it (a warning is shown).
 
 ## Tests
 

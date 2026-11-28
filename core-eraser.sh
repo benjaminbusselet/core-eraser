@@ -21,11 +21,6 @@
 #   spotlight         : état de l'index Spotlight, reconstruction avec droits administrateur
 # Réseau
 #   network           : diagnostic, test DNS, test de débit, vidage du cache DNS avec droits administrateur
-# Claude Code (à lancer avec Claude Code fermé)
-#   conv-list         : conversations, puis reprise ou mise à la Corbeille
-#   conv --all        : toutes les conversations à la Corbeille
-#   claude-cache      : vide cache/, debug/, backups/ et le dossier temporaire de Claude Code
-#   all               : conv --all + zsh-history + claude-cache (une seule confirmation)
 # Confidentialité
 #   zsh-history       : historique du terminal à la Corbeille, remplacé par un historique vide
 # Réglages de core-eraser
@@ -45,10 +40,6 @@ APP_ID="io.github.benjaminbusselet.core-eraser"
 # Sans langue système définie (app, service en arrière-plan), les textes accentués seraient mal comparés
 [ -n "${LC_ALL:-}${LC_CTYPE:-}${LANG:-}" ] || export LC_CTYPE=UTF-8
 
-CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
-TMP_DIR="${TMPDIR_CLAUDE:-/private/tmp/claude-$(id -u)}"
-SESSION_SUBDIRS="file-history session-env sessions shell-snapshots todos paste-cache plans"
-CACHE_SUBDIRS="cache debug backups"
 ASSUME_YES=0
 count=0
 DRY_RUN=0
@@ -77,12 +68,6 @@ confirm() {
     ask "Confirmer ? (oui/non) "
     read -r answer
     is_yes "$answer" || { msg "Annulé."; exit 0; }
-}
-
-warn_running() {
-    if pgrep -fl "claude" | grep -v "$0" | grep -qv grep; then
-        msg "Attention : un processus Claude Code semble actif. Ferme-le avant de continuer."
-    fi
 }
 
 # Vide le contenu d'un dossier sans supprimer le dossier lui-même
@@ -471,112 +456,12 @@ trash_item() {
     fi
 }
 
-# --- conversations --------------------------------------------------------
-
-# Une ligne par conversation, la plus récente d'abord : date, projet, id, résumé, fichier
-conv_scan() {
-    local f id date project prompt
-    [ -d "$CLAUDE_DIR/projects" ] && command -v jq >/dev/null || return 0
-    while IFS= read -r f; do
-        id=$(basename "$f" .jsonl)
-        date=$(stat -f "%Sm" -t "%Y-%m-%d %H:%M" "$f")
-        project=$(basename "$(dirname "$f")")
-        prompt=$(jq -r 'select(.type == "ai-title") | .aiTitle' "$f" 2>/dev/null | tail -1 | cut -c1-60)
-        [ -n "$prompt" ] || prompt=$(jq -r 'select(.type == "user" and (.isSidechain | not) and (.isMeta | not))
-            | .message.content
-            | if type == "string" then . else (map(select(.type == "text") | .text) | join(" ")) end' \
-            "$f" 2>/dev/null | grep -vE '^[[:space:]]*(<|$)' | head -1 | tr '\n' ' ' | cut -c1-60)
-        printf '%s\t%s\t%s\t%s\t%s\n' "$date" "$project" "$id" "$prompt" "$f"
-    done < <(find "$CLAUDE_DIR/projects" -mindepth 2 -maxdepth 2 -name "*.jsonl" -print0 | xargs -0 ls -t 2>/dev/null)
-}
-
-conv_list() {
-    local date project id prompt f n=0
-    CONV_IDS=()
-    CONV_FILES=()
-    [ -d "$CLAUDE_DIR/projects" ] || { msg "Aucune conversation."; return 0; }
-    command -v jq >/dev/null || { msg "jq requis pour la liste."; exit 1; }
-    hdr "%3s  %-16s  %-24s  %-36s  %s\n" "N°" "Date" "Projet" "Id" "Résumé"
-    printf '%.0s-' {1..145}; echo
-    while IFS=$'\t' read -r date project id prompt f; do
-        n=$((n + 1))
-        CONV_IDS+=("$id")
-        CONV_FILES+=("$f")
-        cprintf "%3d  %-16s  %-24.24s  %-36s  %s\n" "$n" "$date" "$project" "$id" "$prompt"
-    done < <(conv_scan)
-    [ "$n" -gt 0 ] || msg "Aucune conversation."
-}
-
-# Liste numérotée, puis une saisie : "r N" (resume) ou "d N N N" (delete)
-conv_menu() {
-    local line action nums num cid dir project selected=()
-    conv_list
-    [ ${#CONV_IDS[@]} -gt 0 ] || return 0
-    ask "r N = resume, d N N = delete (vide = annuler) : "
-    read -r action nums
-    nums=${nums//,/ }
-    for num in $nums; do
-        if ! [[ "$num" =~ ^[0-9]+$ ]] || [ $((10#$num)) -lt 1 ] || [ $((10#$num)) -gt ${#CONV_IDS[@]} ]; then
-            msg "Numéro invalide : %s" "$num"
-            exit 1
-        fi
-    done
-    case "$action" in
-        r|resume)
-            # shellcheck disable=SC2086  # découpage voulu des numéros saisis
-            set -- $nums
-            [ $# -eq 1 ] || { msg "resume : un seul numéro."; exit 1; }
-            num=$((10#$1))
-            cid="${CONV_IDS[$((num - 1))]}"
-            # Dossier de la session : celui dont le nom encodé est le dossier de projet
-            # (après un /cd, la conversation est rangée sous le nouveau dossier)
-            project=$(basename "$(dirname "${CONV_FILES[$((num - 1))]}")")
-            dir=$(jq -r 'select(.cwd) | .cwd' "${CONV_FILES[$((num - 1))]}" 2>/dev/null \
-                | awk -v p="$project" '{ e = $0; gsub(/[^A-Za-z0-9]/, "-", e) } e == p { print; exit }')
-            [ -d "$dir" ] || { msg "Dossier d'origine introuvable : %s" "$dir"; exit 1; }
-            cd "$dir" && exec claude --resume "$cid"
-            ;;
-        d|delete)
-            for num in $nums; do
-                cid="${CONV_IDS[$((10#$num - 1))]}"
-                case " ${selected[*]+${selected[*]}} " in
-                    *" $cid "*) ;;
-                    *) selected+=("$cid") ;;
-                esac
-            done
-            [ ${#selected[@]} -gt 0 ] || { msg "Annulé."; exit 0; }
-            msg "Conversations à supprimer : %s" "${#selected[@]}"
-            confirm
-            ASSUME_YES=1
-            for cid in "${selected[@]}"; do
-                conv_one "$cid"
-            done
-            ;;
-        *) msg "Annulé."; exit 0 ;;
-    esac
-}
-
-# Version de Claude Code avec laquelle l'organisation de ~/.claude a été vérifiée
-CLAUDE_TESTED="2.1.323"
-
-# Message d'information affiché avant les commandes Claude Code
-claude_notice() {
-    local v
-    v=$(claude --version 2>/dev/null | awk '{ print $1 }')
-    msg "Info : ces commandes lisent l'organisation interne de %s, vérifiée avec Claude Code %s." "$CLAUDE_DIR" "$CLAUDE_TESTED"
-    if [ -n "$v" ] && [ "$v" != "$CLAUDE_TESTED" ]; then
-        msg "Attention : ta version est %s. Si elle a changé cette organisation, des fichiers pourraient être mal visés." "$v"
-    fi
-    msg "Les conversations et historiques vont à la Corbeille ; les caches sont supprimés directement."
-}
-
 # Message d'information affiché au début de chaque commande : ce qu'elle fait et ce qu'elle touche
 info_msg() {
     local m=""
     case "$1" in
-        conv-list|conv|claude-cache|all) claude_notice ;;
         maintenance) m="coche les opérations d'entretien voulues, puis exécute-les en une fois. Celles qui demandent des droits administrateur sont regroupées à la fin, avec une seule demande de mot de passe ou d'empreinte." ;;
-        zsh-history) m="vide l'historique des commandes du terminal (confidentialité), sans lien avec Claude Code. L'ancien historique va à la Corbeille." ;;
+        zsh-history) m="vide l'historique des commandes du terminal (confidentialité). L'ancien historique va à la Corbeille." ;;
         orphans) m="cherche dans ~/Library les fichiers laissés par des apps supprimées. Rien n'est déplacé sans ton choix ; les éléments choisis vont à la Corbeille." ;;
         app-uninstall) m="met une app et ses fichiers liés (réglages, caches, données) à la Corbeille. Si l'app est ouverte, core-eraser propose de la fermer." ;;
         dev-clean) m="vide les caches des outils de développement avec leurs propres commandes. Ils se recréent au besoin ; rien ne va à la Corbeille." ;;
@@ -610,106 +495,6 @@ trash_contents() {
     done < <(find "$1" -mindepth 1 -maxdepth 1 -print0)
 }
 
-conv_all() {
-    local sub
-    msg "Dossier : %s" "$CLAUDE_DIR"
-    msg "Seront mis à la Corbeille :"
-    msg "  - projects/* : dossiers de projet complets (memory/ compris)"
-    echo "  - $SESSION_SUBDIRS"
-    msg "  - history.jsonl"
-    confirm
-
-    # Dossiers de projet complets (transcripts, sessions, memory/)
-    trash_contents "$CLAUDE_DIR/projects"
-
-    # Données annexes des sessions
-    for sub in $SESSION_SUBDIRS; do
-        trash_contents "$CLAUDE_DIR/$sub"
-    done
-
-    # Historique des prompts
-    [ -f "$CLAUDE_DIR/history.jsonl" ] && trash_item "$CLAUDE_DIR/history.jsonl"
-}
-
-conv_one() {
-    local cid="$1" targets=() item agents=0 sub pid f
-
-    # Format attendu d'un id de session (évite tout motif dangereux dans rm)
-    if ! [[ "$cid" =~ ^[0-9a-fA-F-]{8,}$ ]]; then
-        msg "Id invalide : %s" "$cid"
-        exit 1
-    fi
-
-    # Transcript principal et dossier de la conversation (sous-agents compris)
-    if [ -d "$CLAUDE_DIR/projects" ]; then
-        while IFS= read -r -d '' item; do
-            targets+=("$item")
-        done < <(find "$CLAUDE_DIR/projects" -mindepth 2 -maxdepth 2 \( -name "$cid.jsonl" -o -name "$cid" \) -print0)
-    fi
-
-    # Données annexes de la session
-    for sub in $SESSION_SUBDIRS; do
-        if [ -d "$CLAUDE_DIR/$sub" ]; then
-            while IFS= read -r -d '' item; do
-                targets+=("$item")
-            done < <(find "$CLAUDE_DIR/$sub" -mindepth 1 -maxdepth 1 -name "$cid*" -print0)
-        fi
-    done
-
-    # Registre des processus : <pid>.json contient le sessionId, <pid>.*.key l'accompagne
-    if [ -d "$CLAUDE_DIR/sessions" ]; then
-        while IFS= read -r item; do
-            pid=$(basename "$item" .json)
-            for f in "$CLAUDE_DIR/sessions/$pid".*; do
-                targets+=("$f")
-            done
-        done < <(grep -lE "\"sessionId\": ?\"$cid\"" "$CLAUDE_DIR/sessions"/*.json 2>/dev/null)
-    fi
-
-    # Dossier temporaire de la session
-    if [ -d "$TMP_DIR" ]; then
-        while IFS= read -r -d '' item; do
-            targets+=("$item")
-        done < <(find "$TMP_DIR" -mindepth 2 -maxdepth 2 -name "$cid" -print0)
-    fi
-
-    local hist=0
-    if [ -f "$CLAUDE_DIR/history.jsonl" ]; then
-        hist=$(grep -cE "\"sessionId\": ?\"$cid\"" "$CLAUDE_DIR/history.jsonl")
-    fi
-
-    if [ ${#targets[@]} -eq 0 ] && [ "$hist" -eq 0 ]; then
-        msg "Aucune conversation trouvée pour : %s" "$cid"
-        exit 1
-    fi
-
-    msg "Conversation : %s" "$cid"
-    msg "Seront mis à la Corbeille (dossier temporaire : supprimé directement) :"
-    for item in ${targets[@]+"${targets[@]}"}; do
-        echo "  - ${item#"$CLAUDE_DIR"/}"
-        if [ -d "$item" ]; then
-            agents=$((agents + $(find "$item" -type f -name "agent-*.jsonl" | wc -l)))
-        fi
-    done
-    msg "  - sous-agents : %s" "$agents"
-    msg "  - history.jsonl : %s ligne(s)" "$hist"
-    confirm
-
-    for item in ${targets[@]+"${targets[@]}"}; do
-        case "$item" in
-            "$TMP_DIR"/*) rm -rf "$item" && count=$((count + 1)) ;;
-            *) trash_item "$item" ;;
-        esac
-    done
-
-    # Retire les lignes de cette session de l'historique ; l'ancien historique va à la Corbeille
-    if [ "$hist" -gt 0 ]; then
-        grep -vE "\"sessionId\": ?\"$cid\"" "$CLAUDE_DIR/history.jsonl" > "$CLAUDE_DIR/history.jsonl.tmp" || true
-        trash_item "$CLAUDE_DIR/history.jsonl" && mv "$CLAUDE_DIR/history.jsonl.tmp" "$CLAUDE_DIR/history.jsonl"
-        rm -f "$CLAUDE_DIR/history.jsonl.tmp"
-    fi
-}
-
 # --- historique zsh -------------------------------------------------------
 
 zsh_history() {
@@ -733,34 +518,6 @@ zsh_info() {
     msg "Historique du terminal : %s (%s lignes)" "$(human_size "$HOME/.zsh_history")" "$lines"
     msg "Sessions enregistrées : %s" "$(find "$HOME/.zsh_sessions" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l | tr -d ' ')"
     msg "Ferme les autres terminaux avant : chaque shell ouvert réécrit son historique en quittant."
-}
-
-# --- caches Claude --------------------------------------------------------
-
-claude_cache() {
-    local sub
-    msg "Seront vidés définitivement (caches, recréés par Claude Code) :"
-    for sub in $CACHE_SUBDIRS; do
-        echo "  - $CLAUDE_DIR/$sub"
-    done
-    echo "  - $TMP_DIR"
-    confirm
-
-    for sub in $CACHE_SUBDIRS; do
-        empty_dir "$CLAUDE_DIR/$sub"
-    done
-    empty_dir "$TMP_DIR"
-}
-
-# --- tout -----------------------------------------------------------------
-
-clean_all() {
-    msg "Seront traités : toutes les conversations Claude et l'historique zsh (Corbeille), les caches Claude (supprimés)."
-    confirm
-    ASSUME_YES=1
-    conv_all
-    zsh_history
-    claude_cache
 }
 
 # --- restes d'apps absentes -----------------------------------------------
@@ -2633,8 +2390,8 @@ maintenance_run() {
 #   api text tm-status|network-diag|dns-test [site]|dns-flush|speed-test|sysext-warning <app>     api tm-backup
 #   api service-remove <fichier>...  api pkg-forget <paquet>...   api brew-upgrade <app>...   api brew-uninstall <nom>...
 #   api brew-autoremove              api sentinel on|off|status   api tm-clean on|off|status
-#   api list convs|lipo-apps|spotlight|tm-exclusions|tm-analysis   api text claude-notice|zsh-info|lipo-warning|tm-compare
-#   api conv-trash <id>...  api claude-cache  api zsh-history  api lipo-app <app>...  api spotlight-rebuild <disque>...  api system-clean-run <0|1|2>...
+#   api list lipo-apps|spotlight|tm-exclusions|tm-analysis   api text zsh-info|lipo-warning|tm-compare
+#   api zsh-history  api lipo-app <app>...  api spotlight-rebuild <disque>...  api system-clean-run <0|1|2>...
 #   api tm-exclude-add <chemin>...   api tm-exclude-remove <chemin>...
 #   api trash <chemin>...            api exclude-add <chemin>     api exclude-remove <chemin>   api plugin-remove <chemin>...
 #   api user-clean <0|1|2>...        api dev-clean <nom>...       api npx-remove <dossier>...   api version | lang
@@ -2677,7 +2434,6 @@ api_list() {
                 printf '%s\t%s\t%s\n' "$(du -sk "$path" 2>/dev/null | cut -f1)" "$name" "$path"
             done ;;
         npx-tools) npx_tools ;;
-        convs) conv_scan ;;
         lipo-apps)
             lipo_scan | while IFS=$'\t' read -r kb path; do
                 printf '%s\t%s\t%s\n' "$kb" "$(basename "$path" .app)" "$path"
@@ -2725,7 +2481,6 @@ api_run() {
                 dns-flush) network_flush ;;
                 sysext-warning) [ -d "${2:-}" ] || return 2; sysext_warning "$2" ;;
                 speed-test) network_speed ;;
-                claude-notice) claude_notice; warn_running ;;
                 zsh-info) zsh_info ;;
                 lipo-warning) lipo_warning ;;
                 tm-compare)
@@ -2819,14 +2574,6 @@ api_run() {
             fi
             return "$rc" ;;
         tm-backup) tm_start ;;
-        conv-trash)
-            ASSUME_YES=1
-            for p in "$@"; do
-                # conv_one s'arrête (exit) sur un id inconnu : sous-shell pour traiter les suivants
-                ( conv_one "$p" ) || rc=1
-            done
-            return "$rc" ;;
-        claude-cache) ASSUME_YES=1; claude_cache ;;
         zsh-history) ASSUME_YES=1; zsh_history ;;
         lipo-app)
             known=$(lipo_scan)
@@ -2898,7 +2645,7 @@ api_run() {
 
 # Catégories du menu principal ; chaque sous-menu liste "commande|libellé"
 MENU_CATS=("Maintenance (cases à cocher)" "Applications" "Nettoyage" "Stockage et sauvegarde" "Réseau"
-           "Claude Code" "Confidentialité" "Réglages de core-eraser" "Quitter")
+           "Confidentialité" "Réglages de core-eraser" "Quitter")
 MENU_1=("app-uninstall|Désinstaller une app et ses fichiers" "orphans|Restes d'apps supprimées"
         "updates|Mises à jour des apps" "brew-manage|Paquets et apps Homebrew" "plugins|Plug-ins et extensions"
         "services|Services au démarrage" "pkg-manage|Traces d'installations .pkg" "lipo-app|Retirer la partie Intel d'une app")
@@ -2906,10 +2653,8 @@ MENU_2=("user-clean|Caches et journaux de ton dossier perso" "dev-clean|Caches d
         "system-clean|Caches et journaux système")
 MENU_3=("timemachine|Time Machine" "spotlight|Index Spotlight")
 MENU_4=("network|Diagnostic et tests réseau")
-MENU_5=("conv-list|Conversations : reprendre ou supprimer" "conv --all|Toutes les conversations à la Corbeille"
-        "claude-cache|Vider les caches de Claude Code" "all|Tout : conversations, historique zsh, caches")
-MENU_6=("zsh-history|Vider l'historique du terminal")
-MENU_7=("exclude list|Éléments protégés : voir" "exclude add|Éléments protégés : ajouter"
+MENU_5=("zsh-history|Vider l'historique du terminal")
+MENU_6=("exclude list|Éléments protégés : voir" "exclude add|Éléments protégés : ajouter"
         "exclude remove|Éléments protégés : retirer" "sentinel on|Surveillance de la Corbeille : activer"
         "sentinel off|Surveillance de la Corbeille : désactiver" "lang|Langue : English / Français")
 
@@ -2936,7 +2681,6 @@ menu() {
                 4) items=("${MENU_4[@]}") ;;
                 5) items=("${MENU_5[@]}") ;;
                 6) items=("${MENU_6[@]}") ;;
-                7) items=("${MENU_7[@]}") ;;
             esac
             MS_LABELS=()
             for entry in "${items[@]}"; do
@@ -2961,21 +2705,8 @@ menu() {
 run() {
     # Pas de message pour la vérification lancée en arrière-plan par le service sentinel
     case "$1" in sentinel-check|tm-clean-check) ;; *) info_msg "$1" ;; esac
-    # Les commandes Claude Code exigent son dossier ; les autres fonctionnent sans
     case "$1" in
-        conv-list|conv|claude-cache|all)
-            [ -d "$CLAUDE_DIR" ] || { msg "Dossier introuvable : %s" "$CLAUDE_DIR"; exit 1; } ;;
-    esac
-    case "$1" in
-        conv-list) warn_running; conv_menu ;;
-        conv)
-            [ $# -eq 2 ] && [ "$2" = "--all" ] || usage
-            warn_running
-            conv_all
-            ;;
         zsh-history) zsh_history ;;
-        claude-cache) warn_running; claude_cache ;;
-        all) warn_running; clean_all ;;
         orphans) orphans_run ;;
         app-uninstall) app_uninstall_run ;;
         dev-clean) dev_clean_run ;;
@@ -3047,11 +2778,6 @@ Stockage et sauvegarde	Storage and backup
   spotlight         : état de l'index Spotlight, reconstruction avec droits administrateur	  spotlight         : Spotlight index status, rebuilt with administrator rights
 Réseau	Network
   network           : diagnostic, test DNS, test de débit, vidage du cache DNS avec droits administrateur	  network           : diagnostics, DNS test, speed test, DNS cache flush with administrator rights
-Claude Code (à lancer avec Claude Code fermé)	Claude Code (run with Claude Code closed)
-  conv-list         : conversations, puis reprise ou mise à la Corbeille	  conv-list         : conversations, then resume or move to the Trash
-  conv --all        : toutes les conversations à la Corbeille	  conv --all        : all conversations to the Trash
-  claude-cache      : vide cache/, debug/, backups/ et le dossier temporaire de Claude Code	  claude-cache      : empty cache/, debug/, backups/ and the Claude Code temporary folder
-  all               : conv --all + zsh-history + claude-cache (une seule confirmation)	  all               : conv --all + zsh-history + claude-cache (single confirmation)
 Confidentialité	Privacy
   zsh-history       : historique du terminal à la Corbeille, remplacé par un historique vide	  zsh-history       : terminal history to the Trash, replaced by an empty history
 Réglages de core-eraser	core-eraser settings
@@ -3108,9 +2834,6 @@ Gain	Saving
 Retirer la partie Intel	Strip the Intel part
 Modifier la sélection ? Une sauvegarde va dans la Corbeille.	Modify the selection? A backup goes to the Trash.
 Reconstruire l'index	Rebuild the index
-Date	Date
-Vider les caches Claude Code	Empty the Claude Code caches
-Vider les caches Claude Code ?	Empty the Claude Code caches?
 Vider l'historique du terminal ?	Empty the terminal history?
 Ajouter…	Add…
 Ouvrir core-eraser	Open core-eraser
@@ -3141,7 +2864,6 @@ Surveiller la Corbeille (fichiers laissés par les apps qu'on y jette)	Watch the
 Annuler	Cancel
 Confirmer ? (oui/non) 	Confirm? (yes/no) 
 Annulé.	Cancelled.
-Attention : un processus Claude Code semble actif. Ferme-le avant de continuer.	Warning: a Claude Code process seems to be running. Close it before continuing.
 Numéro invalide : %s	Invalid number: %s
 Un seul numéro.	One number only.
 Go	GB
@@ -3163,33 +2885,12 @@ Retiré : %s	Removed: %s
 Refusé (protégé par la liste d'exclusions) : %s	Refused (protected by the exclusion list): %s
 Introuvable : %s	Not found: %s
 [simulation] %s -> Corbeille	[simulation] %s -> Trash
-Aucune conversation.	No conversations.
-jq requis pour la liste.	jq is required for the list.
 N°	No.
-Projet	Project
-Résumé	Summary
-r N = resume, d N N = delete (vide = annuler) : 	r N = resume, d N N = delete (empty = cancel): 
-resume : un seul numéro.	resume: one number only.
-Dossier d'origine introuvable : %s	Original folder not found: %s
-Conversations à supprimer : %s	Conversations to delete: %s
-Info : ces commandes lisent l'organisation interne de %s, vérifiée avec Claude Code %s.	Info: these commands read the internal layout of %s, checked with Claude Code %s.
-Attention : ta version est %s. Si elle a changé cette organisation, des fichiers pourraient être mal visés.	Warning: your version is %s. If it changed this layout, the wrong files could be targeted.
-Les conversations et historiques vont à la Corbeille ; les caches sont supprimés directement.	Conversations and histories go to the Trash; caches are deleted directly.
 Info : %s	Info: %s
 Mode simulation : rien ne sera modifié.	Simulation mode: nothing will be changed.
-Dossier : %s	Folder: %s
 Seront mis à la Corbeille :	Will be moved to the Trash:
-  - projects/* : dossiers de projet complets (memory/ compris)	  - projects/*: full project folders (memory/ included)
-Id invalide : %s	Invalid id: %s
-Aucune conversation trouvée pour : %s	No conversation found for: %s
-Conversation : %s	Conversation: %s
-Seront mis à la Corbeille (dossier temporaire : supprimé directement) :	Will be moved to the Trash (temporary folder: deleted directly):
-  - sous-agents : %s	  - subagents: %s
-  - history.jsonl : %s ligne(s)	  - history.jsonl: %s line(s)
 Seront mis à la Corbeille, puis remplacés par un historique vide :	Will be moved to the Trash, then replaced by an empty history:
 Ferme les autres terminaux avant : chaque shell ouvert réécrit son historique en quittant.	Close other terminals first: each open shell rewrites its history when it exits.
-Seront vidés définitivement (caches, recréés par Claude Code) :	Will be emptied permanently (caches, recreated by Claude Code):
-Seront traités : toutes les conversations Claude et l'historique zsh (Corbeille), les caches Claude (supprimés).	Will be processed: all Claude conversations and the zsh history (Trash), the Claude caches (deleted).
 (à vérifier)	(to check)
 Analyse en cours...	Analyzing...
 Aucun reste détecté.	No leftovers found.
@@ -3404,7 +3105,6 @@ Entrée : retour au menu 	Enter: back to the menu
 Terminé.	Done.
 Terminé (1 élément traité).	Done (1 item processed).
 Terminé (%s éléments traités).	Done (%s items processed).
-Dossier introuvable : %s	Folder not found: %s
 Maintenance (cases à cocher)	Maintenance (checkboxes)
 Désinstaller une app et ses fichiers	Uninstall an app and its files
 Restes d'apps supprimées	Leftovers of deleted apps
@@ -3419,10 +3119,6 @@ Caches des outils de développement	Developer tool caches
 Caches et journaux système	System caches and logs
 Index Spotlight	Spotlight index
 Diagnostic et tests réseau	Network diagnostics and tests
-Conversations : reprendre ou supprimer	Conversations: resume or delete
-Toutes les conversations à la Corbeille	All conversations to the Trash
-Vider les caches de Claude Code	Empty the Claude Code caches
-Tout : conversations, historique zsh, caches	Everything: conversations, zsh history, caches
 Vider l'historique du terminal	Clear the terminal history
 Éléments protégés : voir	Protected items: view
 Éléments protégés : ajouter	Protected items: add
@@ -3431,7 +3127,7 @@ Surveillance de la Corbeille : activer	Trash monitoring: turn on
 Surveillance de la Corbeille : désactiver	Trash monitoring: turn off
 Langue : English / Français	Language: English / Français
 coche les opérations d'entretien voulues, puis exécute-les en une fois. Celles qui demandent des droits administrateur sont regroupées à la fin, avec une seule demande de mot de passe ou d'empreinte.	check the maintenance tasks you want, then run them all at once. Those needing administrator rights are grouped at the end, with a single password or fingerprint prompt.
-vide l'historique des commandes du terminal (confidentialité), sans lien avec Claude Code. L'ancien historique va à la Corbeille.	clears the terminal command history (privacy), unrelated to Claude Code. The old history goes to the Trash.
+vide l'historique des commandes du terminal (confidentialité). L'ancien historique va à la Corbeille.	clears the terminal command history (privacy). The old history goes to the Trash.
 cherche dans ~/Library les fichiers laissés par des apps supprimées. Rien n'est déplacé sans ton choix ; les éléments choisis vont à la Corbeille.	looks in ~/Library for files left by deleted apps. Nothing is moved without your choice; chosen items go to the Trash.
 met une app et ses fichiers liés (réglages, caches, données) à la Corbeille. Si l'app est ouverte, core-eraser propose de la fermer.	moves an app and its related files (settings, caches, data) to the Trash. If the app is open, core-eraser offers to quit it.
 vide les caches des outils de développement avec leurs propres commandes. Ils se recréent au besoin ; rien ne va à la Corbeille.	empties developer tool caches with their own commands. They are recreated when needed; nothing goes to the Trash.

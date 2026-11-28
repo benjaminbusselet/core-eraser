@@ -3,6 +3,13 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Removed
+
+- Claude Code commands (`conv-list`, `conv --all`, `claude-cache`) and the app's Claude Code screen: they move to [claude-tools](https://github.com/benjaminbusselet/claude-tools).
+- `all`: without the Claude Code parts, it only cleared the terminal history. Use `zsh-history`.
+
 ## [0.5.0] - 2026-11-15
 
 ### Changed
