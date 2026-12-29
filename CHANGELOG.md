@@ -17,7 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - Home: space that can be freed and Mac status. Maintenance: disk check and "Open With" menu.
 - Cleanup: browser history and cookies, `.DS_Store` files, disk snapshots.
-- Permissions: who can read the disk, see the screen or control the Mac.
+- Permissions: who can read the disk, see the screen or control the Mac. An access, an app or a whole category can be cleared, deleted apps included; local network duplicates are shown.
 - Alert when a program is added at startup (Settings, off by default).
 - `build-app.sh --install` puts the app in `/Applications`.
 - Hidden settings for the Finder, the Dock and screenshots, with a return to the original values.

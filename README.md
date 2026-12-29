@@ -16,7 +16,7 @@ A lightweight, readable alternative to OnyX and Pearcleaner.
 | Maintenance | Disk check, "Open With" menu, Spotlight index, DNS cache |
 | Applications | Uninstall, leftovers of deleted apps, updates, Intel part |
 | Startup and extensions | Services, plug-ins, `.pkg` receipts |
-| Permissions | Which apps can read the disk, see the screen or control the Mac; missing apps and terminals first |
+| Permissions | Which apps can read the disk, see the screen or control the Mac; missing apps and terminals first. Clear an access, all those of an app, or a whole category |
 | Hidden settings | Finder, Dock and screenshot options, with a return to the original values |
 | Network | Diagnostics, DNS test, speed test |
 
@@ -45,7 +45,7 @@ Requires macOS 13 or later. [Homebrew](https://brew.sh) is optional.
 
 - System extensions (VPN, network filters) stay registered after their app is deleted, even through the Finder: macOS refuses to remove them, even with administrator rights, while System Integrity Protection is on. They stay inactive. Their app can remove them (ProtonVPN: Clear Application Data), then a restart. Otherwise turn SIP off in Recovery, click Remove in core-eraser, restart, then turn SIP back on. core-eraser warns before uninstalling such an app.
 - Actions with administrator rights are tested in simulation only: the password prompt cannot run in automatic tests.
-- Permissions: camera, microphone and folder permissions are not listed. Removing an access is done in System Settings.
+- Permissions: macOS lets no app read who can use the camera, the microphone, photos or folders. These categories can be cleared, not listed. Local network and location are changed in System Settings only.
 - Safari: only the caches are cleaned. Clear its history and cookies from Safari.
 - Updates: versions are compared for Homebrew and Sparkle apps only; a beta version may be reported as outdated.
 - Intel part: removing it replaces the app's signature with a local one. Automatic updates and permissions may be affected.

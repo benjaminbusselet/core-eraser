@@ -8,6 +8,9 @@ final class Engine: @unchecked Sendable {
     let data: String                // réglages de core-eraser
     var dryRun = false
     var prefs: PrefStore
+    var accessBase = "/Library/Application Support/com.apple.TCC/TCC.db"
+    var accessTool: ([String]) -> ShellResult = { Shell.run($0) }   // remplacé dans les tests
+    var locate: (String) -> String? = Engine.locate
     private let lock = NSLock()
     private var protectedCache: [String]?
 
@@ -268,6 +271,9 @@ final class Engine: @unchecked Sendable {
                 guard let setting = hiddenSettings.first(where: { $0.id == id }) else { finish(target, t("Introuvable")); continue }
                 if !dryRun { apply(setting, on: on); relaunch.insert(setting.relaunch) }
                 finish(target, nil)
+            case .access(let service, let client):
+                if let no = refusal(clearing: service, of: client) { finish(target, no); continue }
+                finish(target, dryRun ? nil : clearAccess(service, of: client))
             case .command(let args):
                 guard commandAllowed(args) else { finish(target, t("Commande refusée")); continue }
                 if dryRun { finish(target, nil); continue }

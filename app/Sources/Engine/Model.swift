@@ -19,6 +19,7 @@ enum Op: Hashable {
     case service(String, String)    // fichier, nom du service
     case systemExtension(String)
     case setting(String, Bool)      // réglage caché, activé ou non
+    case access(String, String)     // autorisation de macOS : service, app (vide : toutes les apps)
     case command([String])
     case admin([String])
 }
@@ -33,7 +34,7 @@ struct Target: Identifiable, Hashable {
         switch op {
         case .trash(let p), .erase(let p), .eraseContents(let p), .adminErase(let p), .npx(let p), .firefoxHistory(let p),
              .zshHistory(let p), .thin(let p), .service(let p, _), .systemExtension(let p): return p
-        case .setting, .command, .admin: return nil
+        case .setting, .access, .command, .admin: return nil
         }
     }
 
@@ -43,6 +44,7 @@ struct Target: Identifiable, Hashable {
         case .command(let args), .admin(let args):
             return ([(args[0] as NSString).lastPathComponent] + args.dropFirst()).joined(separator: " ")
         case .setting(let id, _): return id
+        case .access(let service, let client): return (["tccutil", "reset", service] + (client.isEmpty ? [] : [client])).joined(separator: " ")
         case .eraseContents(let p): return tilde(p) + "/*"
         default: return tilde(path ?? "")
         }
