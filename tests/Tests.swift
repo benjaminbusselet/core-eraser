@@ -123,7 +123,7 @@ func apps() {
     let me = h.app("Core-Eraser", appID)
     check("core-eraser ne se propose pas à la désinstallation", !e.removableApps().contains(me) && e.removableApps().contains { $0.hasSuffix("CoreEraserTest Pro.app") })
     func watch(_ program: String) { (["ProgramArguments": [program, "--run", "sentinel-check"]] as NSDictionary).write(toFile: "\(h.folder("Library/LaunchAgents"))/\(appID).sentinel.plist", atomically: true) }
-    let none = e.trashWatchBroken; watch(me); let good = e.trashWatchBroken; watch("\(h.path)/ancienne.app"); let moved = e.trashWatchBroken
+    let none = e.isBroken(.trash); watch(me); let good = e.isBroken(.trash); watch("\(h.path)/ancienne.app"); let moved = e.isBroken(.trash)
     check("surveillance de la Corbeille : app déplacée repérée", !none && !good && moved)
     check("restes : rien n'est coché", e.leftovers().allSatisfy { !$0.on })
     check("Corbeille surveillée : app récente signalée avec ses fichiers", e.recentlyTrashed().first?.files.isEmpty == false)
@@ -223,6 +223,41 @@ func diskCheck() {
     check("vérification du disque : réponse pas claire, jamais sain", [verdict(0, ""), verdict(1, ok), verdict(1, "", "Error")].allSatisfy { !$0.ok && $0.message == unclear })
 }
 
+func startup() {
+    let h = Home(), e = h.engine, folder = h.folder("Library/LaunchAgents")
+    func service(_ name: String, _ program: String) { (["Label": name, "ProgramArguments": [program]] as NSDictionary).write(toFile: "\(folder)/\(name).plist", atomically: true) }
+    func added() -> [String] { e.newStartup().map { shortName($0.file) }.filter { $0.hasPrefix("com.test.") || $0.hasPrefix(appID) } }
+    service("com.test.ancien", "/bin/a")
+    check("démarrage : rien n'est signalé sans liste de départ", added().isEmpty)
+    try! e.noteStartup()
+    check("démarrage : services déjà là ignorés", added().isEmpty)
+    service("com.test.nouveau", "/bin/b"); service("\(appID).startup", "/bin/c")
+    check("démarrage : ajout signalé, Core-Eraser non", added().count == 1 && e.newStartup().contains { $0.program == "/bin/b" })
+    try! e.noteStartup(); service("com.test.ancien", "/bin/autre")
+    check("démarrage : programme remplacé signalé", e.newStartup().contains { $0.program == "/bin/autre" })
+    try! e.noteStartup(); try! files.removeItem(atPath: "\(folder)/com.test.ancien.plist")
+    check("démarrage : retrait non signalé", added().isEmpty)
+}
+
+func permissions() {
+    let h = Home(), base = "\(h.path)/TCC.db"
+    var db: OpaquePointer?
+    sqlite3_open(base, &db)
+    sqlite3_exec(db, """
+    CREATE TABLE access(service TEXT, client TEXT, client_type INT, auth_value INT);
+    INSERT INTO access VALUES('kTCCServiceSystemPolicyAllFiles','/bin/bash',1,2),('kTCCServiceScreenCapture','com.test.partie',0,2),('kTCCServiceAccessibility','com.test.partie',0,0),
+    ('kTCCServiceAccessibility','com.test.refus',0,0),('kTCCServiceInconnu','com.test.la',0,2),('kTCCServiceScreenCapture','com.apple.Terminal',0,2);
+    """, nil, nil, nil)
+    sqlite3_close(db)
+    let list = h.engine.permissions(base: base) { ["com.test.la", "com.apple.Terminal"].contains($0) ? "/Applications/X.app" : nil } ?? []
+    func kind(_ client: String) -> Permission.Kind? { list.first { $0.client == client }?.kind }
+    check("autorisations : app absente, terminal, autre et refus classés", kind("com.test.partie") == .missing && kind("/bin/bash") == .shell && kind("com.apple.Terminal") == .shell && kind("com.test.la") == .other && kind("com.test.refus") == .refused)
+    check("autorisations : absentes en premier, tous leurs accès gardés", list.first?.client == "com.test.partie" && list.first?.access.count == 2)
+    check("autorisations : accès inconnu gardé avec son nom", list.first { $0.client == "com.test.la" }?.access.first?.name == "Inconnu")
+    check("autorisations : base illisible signalée", h.engine.permissions(base: "\(h.path)/absent.db") == nil)
+    check("interpréteurs reconnus", ["/bin/zsh", "/usr/bin/python3.12", "/opt/homebrew/bin/node"].allSatisfy(Engine.isShell) && !Engine.isShell("/usr/bin/ssh") && !Engine.isShell("com.test.app"))
+}
+
 func intel() {
     let h = Home(), app = h.app("Double", "com.test.double"), program = "\(app)/Contents/MacOS/Double"
     h.folder("Applications/Double.app/Contents/MacOS")
@@ -241,7 +276,7 @@ func texts(_ root: String) {
     var missing: [String] = []
     let list = files.enumerator(atPath: "\(root)/app/Sources")!.compactMap { $0 as? String }.filter { $0.hasSuffix(".swift") }
     let search = try! NSRegularExpression(pattern: #"\bt\("((?:[^"\\]|\\.)*)""#)
-    var keys = hiddenSettings.flatMap { [$0.group, $0.name, $0.desc] } + Engine.pluginKinds.values
+    var keys = hiddenSettings.flatMap { [$0.group, $0.name, $0.desc] } + Engine.pluginKinds.values + accessNames.values.map(\.name)
     for name in list {
         let code = try! String(contentsOfFile: "\(root)/app/Sources/\(name)", encoding: .utf8)
         keys += search.matches(in: code, range: NSRange(code.startIndex..., in: code)).map { String(code[Range($0.range(at: 1), in: code)!]) }
@@ -258,6 +293,6 @@ func texts(_ root: String) {
     check("français : tailles", sizeText(1_572_864) == "1,5\u{a0}Go" && sizeText(2048) == "2\u{a0}Mo" && sizeText(1012) == "1\u{a0}Mo" && sizeText(999) == "999\u{a0}Ko")
 }
 
-security(); protection(); actions(); apps(); npx(); firefox(); settings(); software(); disk(); diskCheck(); intel(); texts(CommandLine.arguments[1])
+security(); protection(); actions(); apps(); npx(); firefox(); settings(); software(); disk(); diskCheck(); startup(); permissions(); intel(); texts(CommandLine.arguments[1])
 print("\nRésultat : \(passed) réussi(s), \(failed) échec(s)")
 exit(failed == 0 ? 0 : 1)

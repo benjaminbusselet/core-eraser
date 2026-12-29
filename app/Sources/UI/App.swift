@@ -5,13 +5,15 @@ import AppKit
 @main
 enum Main {
     static func main() {
-        // Lancée par launchd pour surveiller la Corbeille : pas de fenêtre
+        // Lancée par launchd pour une surveillance : pas de fenêtre
         let args = CommandLine.arguments
         if let index = args.firstIndex(of: "--run") {
-            if args.dropFirst(index + 1).first == "sentinel-check" {
-                let engine = Engine()
-                appLang = MainActor.assumeIsolated { AppState.savedLanguage(engine) }
-                engine.trashCheck()
+            let engine = Engine()
+            appLang = MainActor.assumeIsolated { AppState.savedLanguage(engine) }
+            switch args.dropFirst(index + 1).first {
+            case "sentinel-check": engine.trashCheck()
+            case "startup-check": engine.startupCheck()
+            default: break
             }
             exit(0)
         }
@@ -25,6 +27,7 @@ struct CoreEraserApp: App {
     var body: some Scene {
         WindowGroup("Core-Eraser") {
             ContentView().environmentObject(state).frame(minWidth: 860, minHeight: 540)
+                .onOpenURL { state.open($0) }.handlesExternalEvents(preferring: ["*"], allowing: ["*"])   // jamais de seconde fenêtre
         }
         .defaultSize(width: 1120, height: 760)
         Settings { SettingsView().environmentObject(state) }
@@ -51,6 +54,7 @@ struct ContentView: View {
                 switch state.page {
                 case .home: HomeView()
                 case .network: NetworkView()
+                case .permissions: PermissionsView()
                 default:
                     if let kind = state.tab(state.page) {
                         let model = state.model(kind)
@@ -266,9 +270,13 @@ struct SettingsView: View {
                 Text("Français").tag("fr")
                 Text("English").tag("en")
             }
-            Toggle(isOn: Binding(get: { state.watching }, set: { state.setWatching($0) })) {
+            Toggle(isOn: state.watching(.trash)) {
                 Text(t("Surveiller la Corbeille"))
                 Text(t("Signale les fichiers laissés par une app que tu jettes.")).foregroundStyle(.secondary)
+            }
+            Toggle(isOn: state.watching(.startup)) {
+                Text(t("Surveiller le démarrage"))
+                Text(t("Alerte quand un programme s'ajoute pour se lancer tout seul.")).foregroundStyle(.secondary)
             }
             Section(t("Éléments protégés : jamais signalés, jamais supprimés")) {
                 ForEach(state.protected, id: \.self) { path in
@@ -281,7 +289,7 @@ struct SettingsView: View {
                 Button(t("Ajouter…")) { add() }
             }
         }
-        .formStyle(.grouped).frame(width: 560, height: 430)
+        .formStyle(.grouped).frame(width: 560, height: 480)
     }
 
     private func add() {

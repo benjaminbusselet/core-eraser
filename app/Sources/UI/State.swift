@@ -2,7 +2,7 @@
 import SwiftUI
 
 enum Page: String, CaseIterable, Identifiable {
-    case home, cleaning, maintenance, apps, startup, hidden, network
+    case home, cleaning, maintenance, apps, startup, permissions, hidden, network
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -11,6 +11,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .maintenance: return t("Maintenance")
         case .apps: return t("Applications")
         case .startup: return t("Démarrage et extensions")
+        case .permissions: return t("Autorisations")
         case .hidden: return t("Réglages cachés")
         case .network: return t("Réseau")
         }
@@ -22,13 +23,14 @@ enum Page: String, CaseIterable, Identifiable {
         case .maintenance: return "wrench.adjustable"
         case .apps: return "square.grid.2x2"
         case .startup: return "power"
+        case .permissions: return "hand.raised"
         case .hidden: return "eye"
         case .network: return "network"
         }
     }
     var lists: [ListKind] {
         switch self {
-        case .home, .network: return []
+        case .home, .permissions, .network: return []
         case .cleaning: return [.cleaning]
         case .maintenance: return [.maintenance]
         case .apps: return [.uninstall, .leftovers, .updates, .intel]
@@ -274,7 +276,7 @@ final class AppState: ObservableObject {
     @Published var health: [Reading] = []
     @Published var disk = DiskSpace()
     @Published var protected: [String] = []
-    @Published var watching = false
+    @Published var watching = Set<Engine.Watch>()
     private var models: [ListKind: ListModel] = [:]
 
     init() {
@@ -282,7 +284,9 @@ final class AppState: ObservableObject {
         lang = appLang
         // Nettoyage au branchement du disque Time Machine : retiré de l'app, son service aussi
         engine.removeAgent("tm-clean")
-        if engine.trashWatchBroken, Bundle.main.bundlePath.hasSuffix(".app") { try? engine.setTrashWatch(true) }
+        if Bundle.main.bundlePath.hasSuffix(".app") {
+            for watch in Engine.Watch.allCases where engine.isBroken(watch) { try? engine.installAgent(watch) }
+        }
         refresh()
     }
 
@@ -309,7 +313,7 @@ final class AppState: ObservableObject {
     func refresh() {
         fullAccess = engine.hasFullDiskAccess()
         protected = engine.protected
-        watching = engine.watchesTrash
+        watching = Set(Engine.Watch.allCases.filter(engine.watches))
         disk = engine.diskSpace()
     }
 
@@ -337,5 +341,15 @@ final class AppState: ObservableObject {
         objectWillChange.send()
     }
 
-    func setWatching(_ on: Bool) { try? engine.setTrashWatch(on); watching = engine.watchesTrash }
+    func watching(_ watch: Engine.Watch) -> Binding<Bool> {
+        Binding(get: { self.watching.contains(watch) }, set: { on in
+            try? self.engine.setWatch(watch, on)
+            self.refresh()
+        })
+    }
+
+    /// Lien core-eraser://… envoyé par une alerte : change d'écran, rien d'autre.
+    func open(_ url: URL) {
+        if url.host == "services" { go(.startup, .services); Task { await model(.services).scan() } } else { go(.home) }
+    }
 }

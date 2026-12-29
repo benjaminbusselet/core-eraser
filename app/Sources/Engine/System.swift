@@ -220,27 +220,82 @@ extension Engine {
         relaunch.filter { !$0.isEmpty }.forEach { Shell.run(["killall", $0]) }
     }
 
-    // MARK: surveillance de la Corbeille
+    // MARK: surveillances
+
+    /// launchd relance l'app elle-même quand un de ces dossiers change : elle a l'accès complet au disque.
+    enum Watch: String, CaseIterable { case trash = "sentinel", startup }
 
     private func agent(_ name: String) -> String { "\(library)/LaunchAgents/\(appID).\(name).plist" }
-    var watchesTrash: Bool { exists(agent("sentinel")) }
+    private var startupFile: String { "\(data)/demarrage.plist" }
+    var startupFolders: [String] { ["\(library)/LaunchAgents", "/Library/LaunchAgents", "/Library/LaunchDaemons"] }
 
-    /// launchd relance l'app elle-même : elle a l'accès complet au disque.
-    func setTrashWatch(_ on: Bool) throws {
-        removeAgent("sentinel")
-        guard on else { return }
-        let path = agent("sentinel")
-        let content: [String: Any] = ["Label": "\(appID).sentinel", "WatchPaths": [trash],
-                                      "ProgramArguments": [Bundle.main.executablePath ?? "", "--run", "sentinel-check"]]
+    func watches(_ watch: Watch) -> Bool { exists(agent(watch.rawValue)) }
+
+    func setWatch(_ watch: Watch, _ on: Bool) throws {
+        guard on else {
+            removeAgent(watch.rawValue)
+            if watch == .startup { try? FileManager.default.removeItem(atPath: startupFile) }
+            return
+        }
+        // Ce qui est déjà là ne sera pas signalé
+        if watch == .startup { try noteStartup() }
+        try installAgent(watch)
+    }
+
+    func installAgent(_ watch: Watch) throws {
+        removeAgent(watch.rawValue)
+        let path = agent(watch.rawValue)
+        let content: [String: Any] = ["Label": "\(appID).\(watch.rawValue)", "WatchPaths": watch == .trash ? [trash] : startupFolders,
+                                      "ProgramArguments": [Bundle.main.executablePath ?? "", "--run", "\(watch.rawValue)-check"]]
         try FileManager.default.createDirectory(atPath: "\(library)/LaunchAgents", withIntermediateDirectories: true)
         try PropertyListSerialization.data(fromPropertyList: content, format: .xml, options: 0).write(to: URL(fileURLWithPath: path))
         Shell.run(["launchctl", "bootstrap", "gui/\(getuid())", path])
     }
 
     /// Vrai si la surveillance lance une app qui n'est plus à sa place (déplacée ou renommée).
-    var trashWatchBroken: Bool {
-        guard let program = (plist(agent("sentinel"))["ProgramArguments"] as? [String])?.first else { return false }
+    func isBroken(_ watch: Watch) -> Bool {
+        guard let program = (plist(agent(watch.rawValue))["ProgramArguments"] as? [String])?.first else { return false }
         return !exists(program)
+    }
+
+    static func program(_ info: [String: Any]) -> String { info["Program"] as? String ?? (info["ProgramArguments"] as? [String])?.first ?? "" }
+
+    /// Fichiers des dossiers de démarrage et programme lancé par chacun, sans ceux de Core-Eraser.
+    private func startupEntries() -> [String: String] {
+        let mine = Set(Watch.allCases.map { agent($0.rawValue) })
+        let files = startupFolders.flatMap(children).filter { $0.hasSuffix(".plist") && !mine.contains($0) }
+        return Dictionary(files.map { ($0, Engine.program(plist($0))) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    func noteStartup() throws {
+        try FileManager.default.createDirectory(atPath: data, withIntermediateDirectories: true)
+        try PropertyListSerialization.data(fromPropertyList: startupEntries(), format: .xml, options: 0).write(to: URL(fileURLWithPath: startupFile))
+    }
+
+    /// Services ajoutés, ou dont le programme a changé, depuis le dernier passage.
+    func newStartup() -> [(file: String, program: String)] {
+        guard exists(startupFile) else { return [] }
+        let known = plist(startupFile)
+        return startupEntries().filter { known[$0.key] as? String != $0.value }.map { (file: $0.key, program: $0.value) }.sorted { $0.file < $1.file }
+    }
+
+    func startupCheck() {
+        Thread.sleep(forTimeInterval: 1)    // laisse le fichier finir de s'écrire
+        let added = newStartup()
+        // Noté avant l'alerte : un service n'est signalé qu'une fois
+        try? noteStartup()
+        for (file, program) in added {
+            let name = plist(file)["Label"] as? String ?? shortName(file)
+            alert(t("%@ pourra se lancer tout seul. Programme : %@. Fichier : %@.", name, program.isEmpty ? "?" : tilde(program), tilde(file)), t("Voir les services"), link: "services")
+        }
+    }
+
+    /// Alerte de macOS, affichée même quand l'app est fermée. « link » : écran à ouvrir.
+    private func alert(_ text: String, _ button: String, link: String) {
+        var answer: CFOptionFlags = 0
+        CFUserNotificationDisplayAlert(0, kCFUserNotificationNoteAlertLevel, nil, nil, nil, "Core-Eraser" as CFString, text as CFString,
+                                       button as CFString, t("Plus tard") as CFString, nil, &answer)
+        if answer & 3 == kCFUserNotificationDefaultResponse { Shell.run(["open", "-a", Bundle.main.bundlePath, "core-eraser://\(link)"]) }
     }
 
     func removeAgent(_ name: String) {
@@ -270,10 +325,7 @@ extension Engine {
         for (app, files) in recentlyTrashed() {
             let size = sizeText(diskSizes(files).values.reduce(0, +))
             let text = t("%@ est dans la Corbeille. %@ fichiers liés restent sur le disque (%@).", shortName(app), String(files.count), size)
-            var answer: CFOptionFlags = 0
-            CFUserNotificationDisplayAlert(0, kCFUserNotificationNoteAlertLevel, nil, nil, nil, "Core-Eraser" as CFString, text as CFString,
-                                           t("Ouvrir Core-Eraser") as CFString, t("Plus tard") as CFString, nil, &answer)
-            if answer & 3 == kCFUserNotificationDefaultResponse { Shell.run(["open", Bundle.main.bundlePath]) }
+            alert(text, t("Ouvrir Core-Eraser"), link: "home")
         }
     }
 }

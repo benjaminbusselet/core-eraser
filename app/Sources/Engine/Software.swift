@@ -195,11 +195,11 @@ extension Engine {
 
     func services() -> [Item] {
         let apps = installed()
-        return ["\(library)/LaunchAgents", "/Library/LaunchAgents", "/Library/LaunchDaemons"].flatMap(children).compactMap { path in
+        return startupFolders.flatMap(children).compactMap { path in
             guard path.hasSuffix(".plist"), !isProtected(path) else { return nil }
             let info = plist(path), label = info["Label"] as? String ?? ""
             if label.hasPrefix("com.apple.") { return nil }
-            let program = info["Program"] as? String ?? (info["ProgramArguments"] as? [String])?.first ?? ""
+            let program = Engine.program(info)
             let state = label.isEmpty ? "" : Shell.run(["launchctl", "print", "\(serviceDomain(path))/\(label)"]).lines
                 .first { $0.trimmingCharacters(in: .whitespaces).hasPrefix("state = ") } ?? ""
             let status = state.isEmpty ? t("Non chargé") : state.hasSuffix("= running") ? t("En marche") : t("En attente")

@@ -50,6 +50,7 @@ text CFBundleVersion "$VERSION"
 text LSMinimumSystemVersion 13.0
 text CFBundleDevelopmentRegion fr
 plutil -insert CFBundleLocalizations -json '["fr","en"]' "$PLIST"
+plutil -insert CFBundleURLTypes -json "[{\"CFBundleURLName\":\"$ID\",\"CFBundleURLSchemes\":[\"core-eraser\"]}]" "$PLIST"
 plutil -insert NSHighResolutionCapable -bool true "$PLIST"
 
 # Signature avec le certificat local stable (créé par sign-setup.sh), sinon signature ad hoc
