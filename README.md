@@ -1,76 +1,52 @@
 # core-eraser
 
-**A leftover and cache eraser for macOS, in a single shell script.**
-A lightweight, readable alternative to the cleaning parts of apps like Pearcleaner and OnyX.
+**A cleanup and maintenance app for macOS, written in Swift.**
+A lightweight, readable alternative to OnyX and Pearcleaner.
 
 [Version française](README.fr.md)
 
-> Status: **0.5.0**, script and app (beta). Tested on macOS 27.2.1 (Apple Silicon). Use `--dry-run` first.
+> Status: **0.6.0** (beta). Tested on macOS 27.3.1 (Apple silicon). Turn on Simulation first.
 
 ## What it does
 
-| Category | Commands |
+| Menu | Content |
 |---|---|
-| Maintenance | `maintenance`: checkboxes (caches, logs, DNS, Spotlight, Time Machine), run all at once |
-| Applications | `app-uninstall`, `orphans` (leftovers of deleted apps), `updates`, `brew-manage`, `plugins`, `services`, `pkg-manage`, `lipo-app` |
-| Cleanup | `user-clean`, `dev-clean`, `system-clean` |
-| Storage and backup | `timemachine` (status, exclusions, size of each backup, differences), `spotlight` |
-| Network | `network` (diagnostics, DNS test, speed test) |
-| Privacy | `zsh-history` |
-| Settings | `exclude`, `sentinel on/off`, `tm-clean on/off`, `lang en/fr` |
+| Home | Space that can be freed, first things to do, Mac status |
+| Cleanup | Browsers (caches, history, cookies), app and system caches, logs, `.DS_Store`, disk snapshots, developer tools, terminal history |
+| Maintenance | Disk check, "Open With" menu, Spotlight index, DNS cache |
+| Applications | Uninstall, leftovers of deleted apps, updates, Intel part |
+| Startup and extensions | Services, plug-ins, `.pkg` receipts |
+| Hidden settings | Finder, Dock and screenshot options, with a return to the original values |
+| Network | Diagnostics, DNS test, speed test |
 
-Run `./core-eraser.sh -h` for the full list.
+Settings (Cmd+,): language, Trash monitoring, protected items.
 
 ## Safety first
 
-- **Trash, not delete**: files go to the Trash, so you can put them back. Only caches and logs, which apps recreate, are deleted directly.
-- **Nothing without your choice**: every action lists what it will touch and asks for confirmation.
-- **Administrator rights on request**: actions that need them (system caches, DNS, Spotlight, `/Library` items, Time Machine) run after your confirmation, through the macOS password or Touch ID prompt. Only a fixed list of commands, with checked arguments, can be run this way.
-- **Protected items**: `./core-eraser.sh exclude add <path>` keeps a file or folder away from every command.
-- **Dry run**: `./core-eraser.sh --dry-run <command>` shows what would happen and changes nothing.
-- **Open apps**: when an app involved is open, core-eraser offers to quit it (like Cmd+Q).
-- **Leftover detection** is based on what is really installed (bundle identifiers, extensions, shared groups declared in app signatures), not on fixed lists.
-
-## Requirements
-
-- macOS with the built-in `bash` 3.2. Nothing to install.
-- Optional: [Homebrew](https://brew.sh) (`brew-manage`, `updates`, `dev-clean`).
-- Some folders (`~/Library/Containers`, the Trash) may require **Full Disk Access** for Terminal: System Settings > Privacy & Security > Full Disk Access.
+- **Details**: every row shows the exact paths or the exact command, and each path can be unchecked.
+- **Nothing without your choice**: a confirmation lists everything before any action.
+- **Trash, not delete**: files go to the Trash. Only caches, logs, `.DS_Store` files and disk snapshots are deleted directly.
+- **Simulation**: shows what would happen and changes nothing.
+- **Protected items**: a protected file or folder is never reported nor deleted.
+- **Administrator rights on request**: through the macOS password or Touch ID prompt. See [SECURITY.md](SECURITY.md).
+- **Leftover detection** is based on what is really installed (identifiers, extensions, shared groups declared in app signatures), not on fixed lists.
 
 ## Install
 
-```sh
-git clone https://github.com/benjaminbusselet/core-eraser.git
-cd core-eraser
-./core-eraser.sh            # keyboard menu
-```
+Requires macOS 13 or later. [Homebrew](https://brew.sh) is optional.
 
-Optional shortcut in `~/.zshrc`: `alias eraser='/path/to/core-eraser/core-eraser.sh'`
-
-### App (beta)
-
-- Download `core-eraser-app.zip` from the [Releases](https://github.com/benjaminbusselet/core-eraser/releases) page and unzip it.
+- Download `core-eraser-app.zip` from the [Releases](https://github.com/benjaminbusselet/core-eraser/releases) page, unzip it and move the app to `/Applications`.
 - The app is not notarized by Apple: on first launch, macOS blocks it. Allow it in System Settings > Privacy & Security > "Open Anyway".
 - Give it **Full Disk Access** (the app shows a banner with a button when it is missing).
-- Or build it yourself (requires Xcode): `./sign-setup.sh` once, then `./build-app.sh`. With the local certificate, Full Disk Access survives rebuilds.
-
-## Usage
-
-```sh
-./core-eraser.sh                      # menu: arrows, Enter, q to go back
-./core-eraser.sh orphans              # leftovers of deleted apps
-./core-eraser.sh --dry-run user-clean # simulation
-./core-eraser.sh lang fr              # French interface (English by default)
-```
+- Or build it yourself (requires Xcode): `./sign-setup.sh` once, then `./build-app.sh --install`, which puts it in `/Applications`. With the local certificate, Full Disk Access survives rebuilds.
 
 ## Known limitations
 
 - System extensions (VPN, network filters) stay registered after their app is deleted, even through the Finder: macOS refuses to remove them, even with administrator rights, while System Integrity Protection is on. They stay inactive. Their app can remove them (ProtonVPN: Clear Application Data), then a restart. Otherwise turn SIP off in Recovery, click Remove in core-eraser, restart, then turn SIP back on. core-eraser warns before uninstalling such an app.
 - Actions with administrator rights are tested in simulation only: the password prompt cannot run in automatic tests.
-- `sentinel` (Trash monitoring) and `tm-clean` need Full Disk Access: turn them on from the app (Settings), which holds it. Turned on from Terminal, they run with bash, which usually lacks it.
-- `tm-clean` runs when the disk is mounted, at the same time as the Time Machine backup: that first backup may still include the caches.
-- `updates` compares versions only for Homebrew, Sparkle and App Store apps; beta versions may be reported as outdated.
-- `lipo-app` replaces the app signature with a local one: automatic updates and permissions may be affected (a warning is shown).
+- Safari: only the caches are cleaned. Clear its history and cookies from Safari.
+- Updates: versions are compared for Homebrew and Sparkle apps only; a beta version may be reported as outdated.
+- Intel part: removing it replaces the app's signature with a local one. Automatic updates and permissions may be affected.
 
 ## Tests
 

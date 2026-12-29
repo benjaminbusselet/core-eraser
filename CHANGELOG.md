@@ -5,8 +5,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+
+- The app is rewritten in Swift and no longer relies on a script. New interface: home page, seven menus, search, sort, icon.
+- Every row has a Details button with the exact paths or the exact command, and a checkbox per path.
+- Every category has a checkbox for all its rows, and its total size.
+- Leftovers and app data are never checked at first.
+- Homebrew: packages are updated from Updates, with the apps; cache and unused dependencies are in Cleanup.
+
+### Added
+
+- Home: space that can be freed and Mac status. Maintenance: disk check and "Open With" menu.
+- Cleanup: browser history and cookies, `.DS_Store` files, disk snapshots.
+- `build-app.sh --install` puts the app in `/Applications`.
+- Hidden settings for the Finder, the Dock and screenshots, with a return to the original values.
+
+### Fixed
+
+- Updates: an app deleted without telling Homebrew can be forgotten or reinstalled; Homebrew errors are shown.
+- Updates: a Homebrew app that updated itself is no longer reported as outdated.
+- Uninstall: Homebrew forgets the app too.
+
 ### Removed
 
+- The script `core-eraser.sh` and its keyboard menu.
+- Time Machine and Homebrew screens, and the cleanup when the Time Machine disk is plugged in.
 - Claude Code commands (`conv-list`, `conv --all`, `claude-cache`) and the app's Claude Code screen: they move to [claude-tools](https://github.com/benjaminbusselet/claude-tools).
 - `all`: without the Claude Code parts, it only cleared the terminal history. Use `zsh-history`.
 

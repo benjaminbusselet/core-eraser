@@ -13,7 +13,7 @@ jobs:
       - name: Install shellcheck
         run: brew install shellcheck
       - name: Shellcheck
-        run: shellcheck -s bash core-eraser.sh tests/run-tests.sh
+        run: shellcheck -s bash build-app.sh sign-setup.sh tests/run-tests.sh
       - name: Tests
         run: tests/run-tests.sh
 

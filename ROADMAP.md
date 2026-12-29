@@ -29,8 +29,9 @@
 - [x] Fix mixed languages: plug-in types, system extension states, size units in the app
 
 ## 0.6.0
-- [ ] Updates: a Homebrew app that updated itself is not reported as outdated (compare the app's own version with the available one)
-- [ ] App, Leftovers: scan automatically when the screen opens
+- [x] App rewritten in Swift, script removed (details in the [changelog](CHANGELOG.md))
+- [x] Updates: a Homebrew app that updated itself is not reported as outdated
+- [x] Leftovers: scan automatically when the screen opens
 
 ## Later
-- [ ] Real-world check: sentinel and tm-clean run by launchd through the app; downloaded zip opens after "Open Anyway"
+- [ ] Real-world check: Trash monitoring run by launchd; downloaded zip opens after "Open Anyway"

@@ -14,11 +14,11 @@ Only the latest release receives security fixes.
 
 core-eraser deletes files, so it is built to fail safe:
 
-- It runs with your normal user rights. Actions needing administrator rights run only after confirmation, through the macOS authentication prompt (`osascript … with administrator privileges`). Only a fixed list of commands is accepted (`admin_check`), with checked arguments: `/../` is refused, moves go only from `/Library` or `/Applications` to your Trash, and every argument is quoted (`printf %q`) so that a crafted file name cannot run code.
-- Files are moved to the **Trash** rather than deleted, except caches and logs. Moving to the Trash is refused outside your home folder and `/Applications`, and for any item on the exclusion list.
-- Values inserted into AppleScript (app identifiers) are restricted to letters, digits, dots and hyphens.
+- It runs with your normal user rights. Actions needing administrator rights run only after confirmation, through the macOS authentication prompt (`osascript … with administrator privileges`). Only a fixed list of commands is accepted (`Engine.adminAllowed`), with checked arguments: `/../` is refused, moves go only from `/Library` or `/Applications` to your Trash, deletions are limited to system caches and archived logs, and every argument is quoted so that a crafted file name cannot run code.
+- Files are moved to the **Trash** rather than deleted, except caches, logs, `.DS_Store` files and disk snapshots. Moving to the Trash is refused outside your home folder and `/Applications`, and for any item on the exclusion list.
+- Commands run without a shell, except the quoted administrator batch.
 - Data read from the internet (Sparkle update feeds) is fetched over HTTPS only, and version strings are filtered to safe characters.
-- No `eval`, no `source` of external files, no downloaded code.
+- No code is downloaded or run, except by Homebrew when you ask for an update or a reinstall.
 
 ## Scope
 
