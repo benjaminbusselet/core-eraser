@@ -27,6 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Updates: an app deleted without telling Homebrew can be forgotten or reinstalled; Homebrew errors are shown.
 - Updates: a Homebrew app that updated itself is no longer reported as outdated.
 - Uninstall: Homebrew forgets the app too.
+- Cleanup: the scan no longer recreates the cache of Apple's Python (5 MB) after each cleaning.
 
 ### Removed
 

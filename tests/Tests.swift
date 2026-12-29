@@ -129,7 +129,12 @@ func apps() {
     check("restes : rien n'est coché", e.leftovers().allSatisfy { !$0.on })
     check("Corbeille surveillée : app récente signalée avec ses fichiers", e.recentlyTrashed().first?.files.isEmpty == false)
     h.file("Library/Developer/Xcode/DerivedData/X/a"); h.file("Library/Logs/x.log"); h.file("Documents/.DS_Store")
+    // Python note dans ce dossier les fichiers qu'il prépare : l'analyse ne doit rien y créer
+    let python = "\(h.path)/python"
+    setenv("PYTHONPYCACHEPREFIX", python, 1)
     let clean = e.cleaning()
+    unsetenv("PYTHONPYCACHEPREFIX")
+    check("l'analyse ne recrée pas le cache de Python", !exists(python))
     check("nettoyage : Xcode, journaux et .DS_Store trouvés", ["xcode", "logs", "dsstore"].allSatisfy { id in clean.contains { $0.id == id } })
     let op = Target(op: .trash("/x"))
     func row(blocked: String = "", exclusive: String? = nil) -> Item { Item(id: "x", group: "g", name: "x", desc: "", risk: .safe, targets: [op], blocked: blocked, exclusive: exclusive) }

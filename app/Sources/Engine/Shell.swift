@@ -35,6 +35,7 @@ enum Shell {
         env["PATH"] = folders.joined(separator: ":")
         env["HOMEBREW_NO_AUTO_UPDATE"] = "1"
         env["HOMEBREW_NO_ENV_HINTS"] = "1"
+        env["PYTHONDONTWRITEBYTECODE"] = "1"   // sinon pip3 recrée le cache de Python à chaque analyse
         env["LC_ALL"] = "en_US.UTF-8"   // sorties lues par l'app : toujours en anglais
         process.environment = env
         let out = Pipe(), err = Pipe()
