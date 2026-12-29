@@ -215,6 +215,10 @@ extension Engine {
                  name: entry.name, desc: entry.sure ? t("Aucune app installée ne porte cet identifiant.") : t("Vérifie que ce dossier ne te sert plus."),
                  risk: entry.sure ? .safe : .check, targets: entry.paths.map { Target(op: .trash($0), kb: sizes[$0] ?? 0) },
                  fate: t("Mis à la Corbeille : récupérable tant que tu ne la vides pas."))
+        } + accessClients().filter { refusal(clearing: $0) == nil && !apps.has(entryKey($0)) }.map { client in
+            Item(id: "access:" + client, group: t("Accès d'apps supprimées"), name: client,
+                 desc: t("Ses accès au Mac restent enregistrés. Réglages Système ne les montre plus."), risk: .check,
+                 targets: [Target(op: .access(client))], fate: t("Effacé directement. Si tu réinstalles l'app, elle redemandera ses accès."))
         }
     }
 }

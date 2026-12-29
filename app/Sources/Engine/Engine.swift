@@ -271,9 +271,9 @@ final class Engine: @unchecked Sendable {
                 guard let setting = hiddenSettings.first(where: { $0.id == id }) else { finish(target, t("Introuvable")); continue }
                 if !dryRun { apply(setting, on: on); relaunch.insert(setting.relaunch) }
                 finish(target, nil)
-            case .access(let service, let client):
-                if let no = refusal(clearing: service, of: client) { finish(target, no); continue }
-                finish(target, dryRun ? nil : clearAccess(service, of: client))
+            case .access(let client):
+                if let no = refusal(clearing: client) { finish(target, no); continue }
+                finish(target, dryRun ? nil : clearAccess(of: client))
             case .command(let args):
                 guard commandAllowed(args) else { finish(target, t("Commande refusée")); continue }
                 if dryRun { finish(target, nil); continue }

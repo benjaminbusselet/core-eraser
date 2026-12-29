@@ -19,7 +19,7 @@ enum Op: Hashable {
     case service(String, String)    // fichier, nom du service
     case systemExtension(String)
     case setting(String, Bool)      // réglage caché, activé ou non
-    case access(String, String)     // autorisation de macOS : service, app (vide : toutes les apps)
+    case access(String)             // accès enregistrés pour une app absente
     case command([String])
     case admin([String])
 }
@@ -44,7 +44,7 @@ struct Target: Identifiable, Hashable {
         case .command(let args), .admin(let args):
             return ([(args[0] as NSString).lastPathComponent] + args.dropFirst()).joined(separator: " ")
         case .setting(let id, _): return id
-        case .access(let service, let client): return (["tccutil", "reset", service] + (client.isEmpty ? [] : [client])).joined(separator: " ")
+        case .access(let client): return "tccutil reset All \(client)"
         case .eraseContents(let p): return tilde(p) + "/*"
         default: return tilde(path ?? "")
         }

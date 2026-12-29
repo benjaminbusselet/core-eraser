@@ -1,88 +1,17 @@
-// Autorisations de macOS : qui a accès à quoi, et effacement par tccutil, l'outil d'Apple.
+// Accès enregistrés par macOS pour des apps supprimées : Réglages Système ne les montre plus.
 import AppKit
 import SQLite3
 
-/// Un accès donné ou refusé, avec sa page dans Réglages Système.
-struct Access: Identifiable, Hashable {
-    let service: String
-    let allowed: Bool
-    var id: String { service }
-    var name: String { accessNames[service].map { t($0.name) } ?? service.replacingOccurrences(of: "kTCCService", with: "") }
-    var settings: URL {
-        URL(string: "x-apple.systempreferences:com.apple.preference.security" + (accessNames[service].map { "?" + $0.page } ?? ""))!
-    }
-}
-
-/// Noms en français (traduits à l'affichage) et pages de Réglages Système.
-let accessNames: [String: (name: String, page: String)] = [
-    "kTCCServiceSystemPolicyAllFiles": ("Tout le disque", "Privacy_AllFiles"),
-    "kTCCServiceScreenCapture": ("Voir l'écran", "Privacy_ScreenCapture"),
-    "kTCCServiceAccessibility": ("Contrôler le Mac", "Privacy_Accessibility"),
-    "kTCCServicePostEvent": ("Contrôler le Mac", "Privacy_Accessibility"),
-    "kTCCServiceListenEvent": ("Lire le clavier", "Privacy_ListenEvent"),
-    "kTCCServiceRemoteDesktop": ("Prise en main à distance", "Privacy_RemoteDesktop"),
-    "kTCCServiceDeveloperTool": ("Outils de développement", "Privacy_DevTools"),
-]
-
-/// Catégories que macOS ne laisse lire à aucune app : elles se vident sans pouvoir être listées.
-let accessGroups: [(name: String, services: [String])] = [
-    ("Fichiers et dossiers", ["SystemPolicyDesktopFolder", "SystemPolicyDocumentsFolder", "SystemPolicyDownloadsFolder",
-                              "SystemPolicyNetworkVolumes", "SystemPolicyRemovableVolumes", "FileProviderDomain"]),
-    ("Données d'autres apps", ["SystemPolicyAppData"]),
-    ("Photos", ["Photos", "PhotosAdd"]),
-    ("Contacts", ["AddressBook", "ContactsFull", "ContactsLimited"]),
-    ("Calendriers", ["Calendar"]),
-    ("Rappels", ["Reminders"]),
-    ("Médias et Apple Music", ["MediaLibrary"]),
-    ("Maison", ["Willow"]),
-    ("Caméra", ["Camera"]),
-    ("Micro", ["Microphone"]),
-    ("Son du Mac", ["AudioCapture"]),
-    ("Reconnaissance vocale", ["SpeechRecognition"]),
-    ("Bluetooth", ["BluetoothAlways"]),
-    ("Automatisation", ["AppleEvents"]),
-    ("Clés d'accès pour les navigateurs", ["WebBrowserPublicKeyCredential"]),
-    ("Concentration", ["FocusStatus"]),
-]
-
-struct Permission: Identifiable {
-    enum Kind: Int, CaseIterable { case missing, shell, other, refused }
-    let client: String              // identifiant d'app, ou chemin d'un programme
-    let path: String?               // nil : introuvable sur ce Mac
-    let name: String
-    let kind: Kind
-    let access: [Access]
-    var id: String { client }
-}
-
 extension Engine {
-    private static let terminals: Set = ["com.apple.terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "dev.warp.warp-stable", "net.kovidgoyal.kitty",
-                                         "org.alacritty", "com.github.wez.wezterm", "co.zeit.hyper", "com.apple.scripteditor2", "com.apple.automator"]
-    private static let interpreter = #"^(ba|z|da|k|tc|c|fi)?sh$|^(python|ruby|perl|node|php|osascript|env)[0-9.]*$"#
-
-    /// Terminal ou interpréteur : tout ce qu'il lance profite de ses accès.
-    static func isShell(_ client: String) -> Bool {
-        client.hasPrefix("/") ? (client as NSString).lastPathComponent.lowercased().range(of: interpreter, options: .regularExpression) != nil
-            : terminals.contains(client.lowercased())
-    }
-
-    /// nil si la base n'est pas lisible : il faut l'accès complet au disque.
-    func permissions() -> [Permission]? {
+    /// Apps inscrites dans la liste des accès ; vide si elle n'est pas lisible (accès complet au disque absent).
+    func accessClients() -> [String] {
         var db: OpaquePointer?, row: OpaquePointer?
         defer { sqlite3_finalize(row); sqlite3_close(db) }
         guard sqlite3_open_v2(accessBase, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK,
-              sqlite3_prepare_v2(db, "SELECT client, service, MAX(auth_value) FROM access GROUP BY client, service ORDER BY service", -1, &row, nil) == SQLITE_OK else { return nil }
-        var found: [String: [Access]] = [:]
-        while sqlite3_step(row) == SQLITE_ROW {
-            guard let client = sqlite3_column_text(row, 0).map({ String(cString: $0) }), let service = sqlite3_column_text(row, 1).map({ String(cString: $0) }) else { continue }
-            found[client, default: []].append(Access(service: service, allowed: sqlite3_column_int(row, 2) >= 2))
-        }
-        return found.map { client, access in
-            let path = client.hasPrefix("/") ? (exists(client) ? client : nil) : locate(client)
-            let kind: Permission.Kind = !access.contains(where: \.allowed) ? .refused : path == nil ? .missing : Engine.isShell(client) ? .shell : .other
-            // Sans l'app, il ne reste que son identifiant
-            return Permission(client: client, path: path, name: path.map(shortName) ?? client, kind: kind, access: access)
-        }.sorted { ($0.kind.rawValue, $0.name.lowercased()) < ($1.kind.rawValue, $1.name.lowercased()) }
+              sqlite3_prepare_v2(db, "SELECT DISTINCT client FROM access ORDER BY client", -1, &row, nil) == SQLITE_OK else { return [] }
+        var found: [String] = []
+        while sqlite3_step(row) == SQLITE_ROW { if let client = sqlite3_column_text(row, 0) { found.append(String(cString: client)) } }
+        return found
     }
 
     static func locate(_ id: String) -> String? {
@@ -90,35 +19,28 @@ extension Engine {
         return path
     }
 
-    // MARK: effacement
-
-    /// Raison du refus, ou nil. Sans app précise, seules les catégories illisibles peuvent être vidées.
-    func refusal(clearing service: String, of client: String) -> String? {
-        if client.isEmpty { return accessGroups.contains { $0.services.contains(service) } ? nil : t("Commande refusée") }
+    /// Raison du refus, ou nil : seulement une app absente, désignée par son identifiant.
+    func refusal(clearing client: String) -> String? {
         if client == appID { return t("Élément protégé") }
-        func matches(_ text: String, _ pattern: String) -> Bool { text.range(of: pattern, options: .regularExpression) != nil }
-        // Un programme désigné par son chemin n'est pas accepté par tccutil
-        return matches(service, "^[A-Za-z0-9]+$") && matches(client, "^[A-Za-z0-9][A-Za-z0-9._-]*$") ? nil : t("Commande refusée")
+        guard client.range(of: "^[A-Za-z0-9][A-Za-z0-9._-]*$", options: .regularExpression) != nil, !client.hasPrefix("com.apple."),
+              locate(client) == nil else { return t("Commande refusée") }
+        return nil
     }
 
-    /// Efface un accès (« All » : tous ceux de l'app), puis relit la liste. Renvoie le problème, ou nil.
-    func clearAccess(_ service: String, of client: String) -> String? {
-        func reset(_ service: String) -> ShellResult { accessTool(["/usr/bin/tccutil", "reset", service] + (client.isEmpty ? [] : [client])) }
-        func remaining() -> [String] {
-            (permissions() ?? []).first { $0.client == client }?.access.map { $0.service.replacingOccurrences(of: "kTCCService", with: "") }
-                .filter { service == "All" || $0 == service } ?? []
-        }
-        var result = reset(service)
-        if !result.ok, !client.isEmpty, locate(client) == nil {
-            // tccutil refuse une app absente : une app vide de même identifiant prend sa place un instant
-            withEmptyApp(client) {
-                for _ in 0..<6 where !result.ok { usleep(500_000); result = reset(service) }
+    /// Efface tous les accès d'une app absente, puis relit la liste. Renvoie le problème, ou nil.
+    func clearAccess(of client: String) -> String? {
+        var result = ShellResult(status: 1, out: "", err: "")
+        // tccutil refuse une app absente : une app vide de même identifiant prend sa place un instant
+        withEmptyApp(client) {
+            for turn in 0..<6 where !result.ok {
+                if turn > 0 { usleep(500_000) }
+                result = accessTool(["/usr/bin/tccutil", "reset", "All", client])
             }
         }
         guard result.ok else { return result.problem.isEmpty ? t("Échec") : result.problem }
         // macOS écrit la liste avec un léger retard
-        for _ in 0..<10 where !client.isEmpty && !remaining().isEmpty { usleep(200_000) }
-        return client.isEmpty || remaining().isEmpty ? nil : t("macOS garde cet accès.")
+        for _ in 0..<10 where accessClients().contains(client) { usleep(200_000) }
+        return accessClients().contains(client) ? t("macOS garde cet accès.") : nil
     }
 
     private func withEmptyApp(_ client: String, _ work: () -> Void) {

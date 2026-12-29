@@ -15,6 +15,7 @@ final class Home {
     init() {
         path = NSTemporaryDirectory().replacingOccurrences(of: "//", with: "/") + "ce-" + UUID().uuidString
         engine = Engine(home: path)
+        engine.accessBase = "\(path)/TCC.db"
         engine.prefs = PrefStore(get: { [unowned self] in self.memory["\($0) \($1)"] }, set: { [unowned self] in self.memory["\($0) \($1)"] = $2 })
         folder(".Trash"); folder("Library/Preferences"); folder("Applications")
     }
@@ -239,55 +240,38 @@ func startup() {
     check("démarrage : retrait non signalé", added().isEmpty)
 }
 
-func permissions() {
+func access() {
     let h = Home(), base = "\(h.path)/TCC.db"
     var db: OpaquePointer?
-    sqlite3_open(base, &db)
-    sqlite3_exec(db, """
+    func sql(_ text: String) { sqlite3_open(base, &db); sqlite3_exec(db, text, nil, nil, nil); sqlite3_close(db) }
+    sql("""
     CREATE TABLE access(service TEXT, client TEXT, client_type INT, auth_value INT);
     INSERT INTO access VALUES('kTCCServiceSystemPolicyAllFiles','/bin/bash',1,2),('kTCCServiceScreenCapture','com.test.partie',0,2),('kTCCServiceAccessibility','com.test.partie',0,0),
-    ('kTCCServiceAccessibility','com.test.refus',0,0),('kTCCServiceInconnu','com.test.la',0,2),('kTCCServiceScreenCapture','com.apple.Terminal',0,2);
-    """, nil, nil, nil)
-    sqlite3_close(db)
+    ('kTCCServiceCamera','com.test.la',0,2),('kTCCServiceCamera','com.apple.absente',0,2),('kTCCServiceCamera','\(appID)',0,2);
+    """)
     h.engine.accessBase = base
-    h.engine.locate = { ["com.test.la", "com.apple.Terminal"].contains($0) ? "/Applications/X.app" : nil }
-    let list = h.engine.permissions() ?? []
-    func kind(_ client: String) -> Permission.Kind? { list.first { $0.client == client }?.kind }
-    check("autorisations : app absente, terminal, autre et refus classés", kind("com.test.partie") == .missing && kind("/bin/bash") == .shell && kind("com.apple.Terminal") == .shell && kind("com.test.la") == .other && kind("com.test.refus") == .refused)
-    check("autorisations : absentes en premier, tous leurs accès gardés", list.first?.client == "com.test.partie" && list.first?.access.count == 2)
-    check("autorisations : accès inconnu gardé avec son nom", list.first { $0.client == "com.test.la" }?.access.first?.name == "Inconnu")
-
+    h.engine.locate = { $0 == "com.test.la" ? "/Applications/X.app" : nil }
     // Faux tccutil : il refuse une app absente, sauf si une app vide porte son identifiant
     var calls: [[String]] = [], empty = "", deaf = false
     h.engine.accessTool = { args in
         calls.append(args)
         if args[0] == Engine.lsregister { empty = args[1] == "-f" ? bundleID(args[2]) : ""; return ShellResult(status: 0, out: "", err: "") }
-        let service = args[2], client = args.count > 3 ? args[3] : ""
-        guard client.isEmpty || h.engine.locate(client) != nil || empty == client else { return ShellResult(status: 70, out: "", err: "No such bundle identifier") }
-        if !deaf {
-            sqlite3_open(base, &db)
-            sqlite3_exec(db, "DELETE FROM access WHERE client='\(client)'" + (service == "All" ? "" : " AND service='kTCCService\(service)'"), nil, nil, nil)
-            sqlite3_close(db)
-        }
+        guard empty == args[3] else { return ShellResult(status: 70, out: "", err: "No such bundle identifier") }
+        if !deaf { sql("DELETE FROM access WHERE client='\(args[3])'") }
         return ShellResult(status: 0, out: "", err: "")
     }
-    func left(_ client: String) -> Int { h.engine.permissions()?.first { $0.client == client }?.access.count ?? 0 }
-    for (name, service, client) in [("Core-Eraser", "All", appID), ("programme sans app", "All", "/bin/bash"), ("option", "All", "-x"), ("service piégé", "All;id", "com.test.la"),
-                                    ("tout, pour toutes les apps", "All", ""), ("contrôle du Mac pour toutes les apps", "Accessibility", "")] {
-        check("effacement refusé : \(name)", !h.ok(.access(service, client)))
-    }
+    func rows() -> [Item] { h.engine.leftovers().filter { $0.id.hasPrefix("access:") } }
+    check("accès : seule l'app supprimée est proposée, jamais cochée", rows().map(\.name) == ["com.test.partie"] && rows().allSatisfy { !$0.on && $0.risk == .check })
+    for client in [appID, "/bin/bash", "-x", "a;id", "", "com.apple.absente", "com.test.la"] { check("accès : effacement refusé « \(client) »", !h.ok(.access(client))) }
     h.engine.dryRun = true
-    check("effacement simulé : rien n'est lancé", h.ok(.access("All", "com.test.la")) && calls.isEmpty && left("com.test.la") == 1)
-    h.engine.dryRun = false
-    check("effacement : un seul accès d'une app absente", h.ok(.access("Accessibility", "com.test.partie")) && left("com.test.partie") == 1)
-    check("effacement : app vide retirée ensuite", empty.isEmpty && calls.contains { $0.first == Engine.lsregister && $0[1] == "-u" } && !h.has("Applications/vide.app") && children("\(h.path)/Applications").isEmpty)
-    check("effacement : tous les accès, les autres apps gardées", h.ok(.access("All", "com.test.partie")) && left("com.test.partie") == 0 && left("com.test.la") == 1 && left("/bin/bash") == 1)
-    deaf = true
-    check("effacement : accès gardé par macOS signalé", !h.ok(.access("All", "com.test.la")))
-    calls = []
-    check("catégorie vidée pour toutes les apps", h.ok(.access("Camera", "")) && calls == [["/usr/bin/tccutil", "reset", "Camera"]])
+    check("accès : simulation, rien n'est lancé", h.ok(.access("com.test.partie")) && calls.isEmpty && rows().count == 1)
+    h.engine.dryRun = false; deaf = true
+    check("accès : gardé par macOS, c'est signalé", !h.ok(.access("com.test.partie")))
+    deaf = false
+    check("accès : effacé, ceux des autres gardés", h.ok(.access("com.test.partie")) && rows().isEmpty && h.engine.accessClients().count == 4)
+    check("accès : app vide retirée ensuite", empty.isEmpty && calls.last?[1] == "-u" && children("\(h.path)/Applications").isEmpty)
     h.engine.accessBase = "\(h.path)/absent.db"
-    check("autorisations : base illisible signalée", h.engine.permissions() == nil)
+    check("accès : liste illisible, rien n'est proposé", rows().isEmpty)
 }
 
 func intel() {
@@ -308,7 +292,7 @@ func texts(_ root: String) {
     var missing: [String] = []
     let list = files.enumerator(atPath: "\(root)/app/Sources")!.compactMap { $0 as? String }.filter { $0.hasSuffix(".swift") }
     let search = try! NSRegularExpression(pattern: #"\bt\("((?:[^"\\]|\\.)*)""#)
-    var keys = hiddenSettings.flatMap { [$0.group, $0.name, $0.desc] } + Engine.pluginKinds.values + accessNames.values.map(\.name) + accessGroups.map(\.name)
+    var keys = hiddenSettings.flatMap { [$0.group, $0.name, $0.desc] } + Engine.pluginKinds.values
     for name in list {
         let code = try! String(contentsOfFile: "\(root)/app/Sources/\(name)", encoding: .utf8)
         keys += search.matches(in: code, range: NSRange(code.startIndex..., in: code)).map { String(code[Range($0.range(at: 1), in: code)!]) }
@@ -325,6 +309,6 @@ func texts(_ root: String) {
     check("français : tailles", sizeText(1_572_864) == "1,5\u{a0}Go" && sizeText(2048) == "2\u{a0}Mo" && sizeText(1012) == "1\u{a0}Mo" && sizeText(999) == "999\u{a0}Ko")
 }
 
-security(); protection(); actions(); apps(); npx(); firefox(); settings(); software(); disk(); diskCheck(); startup(); permissions(); intel(); texts(CommandLine.arguments[1])
+security(); protection(); actions(); apps(); npx(); firefox(); settings(); software(); disk(); diskCheck(); startup(); access(); intel(); texts(CommandLine.arguments[1])
 print("\nRésultat : \(passed) réussi(s), \(failed) échec(s)")
 exit(failed == 0 ? 0 : 1)

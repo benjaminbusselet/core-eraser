@@ -14,9 +14,8 @@ Une alternative légère et lisible à OnyX et Pearcleaner.
 | Accueil | Place à libérer, premières choses à faire, état du Mac |
 | Nettoyage | Navigateurs (caches, historique, cookies), caches des apps et du système, journaux, `.DS_Store`, instantanés du disque, outils de développement, historique du terminal |
 | Maintenance | Vérification du disque, menu « Ouvrir avec », index Spotlight, cache DNS |
-| Applications | Désinstaller, restes d'apps supprimées, mises à jour, partie Intel |
+| Applications | Désinstaller, restes d'apps supprimées (fichiers, et autorisations que Réglages Système ne montre plus), mises à jour, partie Intel |
 | Démarrage et extensions | Services, plug-ins, traces `.pkg` |
-| Autorisations | Apps qui peuvent lire le disque, voir l'écran ou contrôler le Mac ; apps introuvables et terminaux en premier. Effacer un accès, tous ceux d'une app, ou une catégorie entière |
 | Réglages cachés | Options du Finder, du Dock et des captures d'écran, avec retour aux valeurs d'origine |
 | Réseau | Diagnostic, test DNS, test de débit |
 
@@ -45,7 +44,6 @@ Demande macOS 13 ou plus récent. [Homebrew](https://brew.sh) est facultatif.
 
 - Les extensions système (VPN, filtres réseau) restent enregistrées après suppression de leur app, même par le Finder : macOS refuse de les retirer, même avec les droits administrateur, tant que la protection de l'intégrité du système (SIP) est active. Elles restent inactives. Leur app peut les retirer (ProtonVPN : « Effacer les données de l'application »), puis un redémarrage. Sinon : désactiver SIP en mode récupération, cliquer Retirer dans core-eraser, redémarrer, puis réactiver SIP. core-eraser prévient avant de désinstaller une telle app.
 - Les actions avec droits administrateur ne sont testées qu'en simulation : la fenêtre de mot de passe ne peut pas tourner dans les tests automatiques.
-- Autorisations : macOS ne laisse aucune app lire qui utilise la caméra, le micro, les photos ou les dossiers. Ces catégories se vident, sans être listées. Réseau local et localisation se règlent seulement dans Réglages Système.
 - Safari : seuls les caches sont nettoyés. Efface son historique et ses cookies depuis Safari.
 - Mises à jour : seules les versions des apps Homebrew et Sparkle sont comparées ; une version bêta peut être signalée à tort comme en retard.
 - Partie Intel : la retirer remplace la signature de l'app par une signature locale. Mises à jour automatiques et autorisations peuvent en souffrir.

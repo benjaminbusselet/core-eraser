@@ -2,7 +2,7 @@
 import SwiftUI
 
 enum Page: String, CaseIterable, Identifiable {
-    case home, cleaning, maintenance, apps, startup, permissions, hidden, network
+    case home, cleaning, maintenance, apps, startup, hidden, network
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -11,7 +11,6 @@ enum Page: String, CaseIterable, Identifiable {
         case .maintenance: return t("Maintenance")
         case .apps: return t("Applications")
         case .startup: return t("Démarrage et extensions")
-        case .permissions: return t("Autorisations")
         case .hidden: return t("Réglages cachés")
         case .network: return t("Réseau")
         }
@@ -23,14 +22,13 @@ enum Page: String, CaseIterable, Identifiable {
         case .maintenance: return "wrench.adjustable"
         case .apps: return "square.grid.2x2"
         case .startup: return "power"
-        case .permissions: return "hand.raised"
         case .hidden: return "eye"
         case .network: return "network"
         }
     }
     var lists: [ListKind] {
         switch self {
-        case .home, .permissions, .network: return []
+        case .home, .network: return []
         case .cleaning: return [.cleaning]
         case .maintenance: return [.maintenance]
         case .apps: return [.uninstall, .leftovers, .updates, .intel]
@@ -59,10 +57,10 @@ enum ListKind: String {
         switch self {
         case .cleaning: return t("Nettoyer")
         case .maintenance: return t("Exécuter")
-        case .uninstall, .leftovers: return t("Mettre à la Corbeille")
+        case .uninstall: return t("Mettre à la Corbeille")
         case .updates: return t("Mettre à jour")
         case .intel: return t("Retirer la partie Intel")
-        case .services, .plugins: return t("Retirer")
+        case .leftovers, .services, .plugins: return t("Retirer")
         case .receipts: return t("Effacer la trace")
         case .hidden: return t("Appliquer")
         }
@@ -72,7 +70,7 @@ enum ListKind: String {
         case .cleaning: return t("Historique et cookies ne sont jamais cochés au départ.")
         case .maintenance: return t("À lancer quand quelque chose fonctionne mal. Aucun fichier personnel n'est touché.")
         case .uninstall: return t("Choisis une app. Elle part à la Corbeille avec les fichiers cochés.")
-        case .leftovers: return t("Fichiers d'apps qui ne semblent plus installées. Ouvre Détails avant de cocher.")
+        case .leftovers: return t("Fichiers et accès d'apps qui ne semblent plus installées. Ouvre Détails avant de cocher.")
         case .updates: return t("Apps et paquets Homebrew réunis. Les autres apps se mettent à jour elles-mêmes.")
         case .intel: return t("Pour gagner de la place sur un Mac à puce Apple. Chaque mise à jour remet la version complète.")
         case .services: return t("Programmes lancés tout seuls à l'ouverture de ta session.")

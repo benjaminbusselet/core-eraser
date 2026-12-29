@@ -26,7 +26,7 @@ struct CoreEraserApp: App {
 
     var body: some Scene {
         WindowGroup("Core-Eraser") {
-            ContentView().environmentObject(state).frame(minWidth: 860, minHeight: 540)
+            ContentView().environmentObject(state).frame(minWidth: 1000, minHeight: 540)
                 .onOpenURL { state.open($0) }.handlesExternalEvents(preferring: ["*"], allowing: ["*"])   // jamais de seconde fenêtre
         }
         .defaultSize(width: 1120, height: 760)
@@ -54,7 +54,6 @@ struct ContentView: View {
                 switch state.page {
                 case .home: HomeView()
                 case .network: NetworkView()
-                case .permissions: PermissionsView()
                 default:
                     if let kind = state.tab(state.page) {
                         let model = state.model(kind)
