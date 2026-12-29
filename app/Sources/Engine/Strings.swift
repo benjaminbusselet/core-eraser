@@ -94,7 +94,7 @@ let english: [String: String] = [
     "Prise en main à distance": "Remote control",
     "Outils de développement": "Developer tools",
     "Apps introuvables": "Apps not found",
-    "Elles ne sont plus sur ce Mac, mais gardent leur accès.": "No longer on this Mac, but they keep their access.",
+    "Leur accès reste enregistré, mais Réglages Système ne les montre plus.": "Their access is still recorded, but System Settings no longer shows them.",
     "Terminaux et scripts": "Terminals and scripts",
     "Tout ce qu'ils lancent profite de leurs accès.": "Everything they start gets their access.",
     "Autres apps": "Other apps",

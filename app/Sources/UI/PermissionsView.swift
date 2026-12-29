@@ -13,7 +13,7 @@ extension Permission.Kind {
     }
     var desc: String {
         switch self {
-        case .missing: return t("Elles ne sont plus sur ce Mac, mais gardent leur accès.")
+        case .missing: return t("Leur accès reste enregistré, mais Réglages Système ne les montre plus.")
         case .shell: return t("Tout ce qu'ils lancent profite de leurs accès.")
         case .other: return t("Retire celles qui n'en ont pas besoin.")
         case .refused: return t("Aucun accès donné : rien à faire.")
@@ -76,8 +76,11 @@ struct PermissionsView: View {
             Spacer(minLength: 12)
             // Un accès refusé à côté d'un accès donné est barré
             ForEach(item.access) { access in
-                Button { NSWorkspace.shared.open(access.settings) } label: { Text(access.name).strikethrough(!access.allowed) }
-                    .fixedSize().accessibilityLabel("\(item.name) : \(access.name)")
+                // App introuvable : sa page ne la montrerait pas
+                if item.kind == .missing { Badge(text: access.name, color: .orange) } else {
+                    Button { NSWorkspace.shared.open(access.settings) } label: { Text(access.name).strikethrough(!access.allowed) }
+                        .fixedSize().accessibilityLabel("\(item.name) : \(access.name)")
+                }
             }
         }
         .padding(.vertical, 8)
