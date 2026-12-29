@@ -35,7 +35,6 @@ struct PermissionsView: View {
     @EnvironmentObject private var state: AppState
     @State private var list: [Permission]?
     @State private var loaded = false
-    @State private var doubles: [NetworkDouble] = []
     @State private var groups = Set<String>()
     @State private var clearing: Clearing?
     @State private var busy = false
@@ -79,7 +78,7 @@ struct PermissionsView: View {
                 } else if loaded {
                     Label(t("Liste illisible : donne d'abord l'accès complet au disque à Core-Eraser."), systemImage: "exclamationmark.triangle.fill").padding(.top, 20)
                 }
-                if loaded { categories; network }
+                if loaded { categories }
             }
             .padding(20).frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -111,28 +110,7 @@ struct PermissionsView: View {
                                     note: chosen.map { t($0.name) }.joined(separator: ", ") + ".")
             }
             .disabled(groups.isEmpty)
-            Button(t("Ouvrir les réglages")) { openSettings("") }
-        }
-    }
-
-    @ViewBuilder private var network: some View {
-        if !doubles.isEmpty {
-            header(t("Doublons du réseau local"), t("Ouvre Réglages Système, puis Réseau local, pour les retirer avec le bouton « − »."))
-            ForEach(doubles) { item in
-                let path = state.engine.locate(item.client)
-                HStack(spacing: 10) {
-                    icon(path)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(path.map(shortName) ?? item.client).font(.headline)
-                        Text(t("Lignes : %@, dont copies temporaires : %@", String(item.entries), String(item.copies.count))).font(.callout).foregroundStyle(.secondary)
-                    }
-                    .help(item.copies.joined(separator: "\n"))
-                    Spacer(minLength: 12)
-                    Button(t("Ouvrir les réglages")) { openSettings("?Privacy_LocalNetwork") }
-                }
-                .padding(.vertical, 8)
-                Divider()
-            }
+            Button(t("Ouvrir les réglages")) { openSettings() }
         }
     }
 
@@ -149,8 +127,8 @@ struct PermissionsView: View {
         .padding(.horizontal, 20).padding(.vertical, 10).background((failed.isEmpty ? Color.green : .orange).opacity(0.16))
     }
 
-    private func openSettings(_ page: String) {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security" + page) { NSWorkspace.shared.open(url) }
+    private func openSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security") { NSWorkspace.shared.open(url) }
     }
 
     private func clearAll(_ client: String, _ name: String) {
@@ -180,7 +158,7 @@ struct PermissionsView: View {
 
     private func load() async {
         let engine = state.engine
-        (list, doubles) = await Task.detached { (engine.permissions(), engine.networkDoubles()) }.value
+        list = await Task.detached { engine.permissions() }.value
         loaded = true
     }
 

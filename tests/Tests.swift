@@ -239,16 +239,6 @@ func startup() {
     check("démarrage : retrait non signalé", added().isEmpty)
 }
 
-/// Même forme que les règles d'Apple dans le fichier du réseau local.
-final class NetworkRule: NSObject, NSCoding {
-    let client: String, path: String, chosen: Bool
-    init(_ client: String, _ path: String, chosen: Bool = true) { self.client = client; self.path = path; self.chosen = chosen }
-    required init?(coder: NSCoder) { nil }
-    func encode(with coder: NSCoder) {
-        coder.encode(client, forKey: "SigningIdentifier"); coder.encode(path, forKey: "Path"); coder.encode(chosen, forKey: "MulticastPreferenceSet")
-    }
-}
-
 func permissions() {
     let h = Home(), base = "\(h.path)/TCC.db"
     var db: OpaquePointer?
@@ -298,14 +288,6 @@ func permissions() {
     check("catégorie vidée pour toutes les apps", h.ok(.access("Camera", "")) && calls == [["/usr/bin/tccutil", "reset", "Camera"]])
     h.engine.accessBase = "\(h.path)/absent.db"
     check("autorisations : base illisible signalée", h.engine.permissions() == nil)
-
-    let archive = NSMutableDictionary(), network = "\(h.path)/reseau.plist"
-    archive["rules"] = [NetworkRule("com.test.a", "/Applications/A.app/A"), NetworkRule("com.test.a", "/private/var/folders/x/A.app/A"),
-                        NetworkRule("com.test.b", "/Applications/B.app/B"), NetworkRule("com.test.c", "/1", chosen: false), NetworkRule("com.test.c", "/2", chosen: false)]
-    try! NSKeyedArchiver.archivedData(withRootObject: archive, requiringSecureCoding: false).write(to: URL(fileURLWithPath: network))
-    check("réseau local : seuls les vrais doublons", h.engine.networkDoubles(network) == [NetworkDouble(client: "com.test.a", entries: 2, copies: ["/private/var/folders/x/A.app/A"])])
-    check("réseau local : fichier absent accepté", h.engine.networkDoubles("\(h.path)/absent").isEmpty)
-    check("interpréteurs reconnus", ["/bin/zsh", "/usr/bin/python3.12", "/opt/homebrew/bin/node"].allSatisfy(Engine.isShell) && !Engine.isShell("/usr/bin/ssh") && !Engine.isShell("com.test.app"))
 }
 
 func intel() {

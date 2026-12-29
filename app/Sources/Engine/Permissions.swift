@@ -45,14 +45,6 @@ let accessGroups: [(name: String, services: [String])] = [
     ("Concentration", ["FocusStatus"]),
 ]
 
-/// App présente plusieurs fois dans la page « Réseau local ».
-struct NetworkDouble: Identifiable, Equatable {
-    let client: String
-    let entries: Int
-    let copies: [String]            // programmes rangés dans un dossier temporaire
-    var id: String { client }
-}
-
 struct Permission: Identifiable {
     enum Kind: Int, CaseIterable { case missing, shell, other, refused }
     let client: String              // identifiant d'app, ou chemin d'un programme
@@ -145,25 +137,5 @@ extension Engine {
         } catch { return }
         _ = accessTool([Engine.lsregister, "-f", app])
         work()
-    }
-
-    // MARK: réseau local
-
-    /// Apps enregistrées plusieurs fois. Les choix du réseau local ne se retirent que dans Réglages Système.
-    func networkDoubles(_ file: String = "/Library/Preferences/com.apple.networkextension.plist") -> [NetworkDouble] {
-        let objects = plist(file)["$objects"] as? [Any] ?? []
-        // Archive d'Apple : chaque valeur est un numéro de case, que seul son texte donne
-        func text(_ value: Any?) -> String {
-            guard let value, let range = String(describing: value).range(of: #"(?<=\{value = )\d+"#, options: .regularExpression),
-                  let index = Int(String(describing: value)[range]), objects.indices.contains(index) else { return "" }
-            return objects[index] as? String ?? ""
-        }
-        var found: [String: Set<String>] = [:]
-        for case let rule as [String: Any] in objects where rule["MulticastPreferenceSet"] as? Bool == true {
-            found[text(rule["SigningIdentifier"]), default: []].insert(text(rule["Path"]))
-        }
-        return found.filter { !$0.key.isEmpty && $0.value.count > 1 }.map { client, paths in
-            NetworkDouble(client: client, entries: paths.count, copies: paths.filter { $0.hasPrefix("/private/var/folders/") || $0.hasPrefix("/private/tmp/") }.sorted())
-        }.sorted { $0.client < $1.client }
     }
 }
