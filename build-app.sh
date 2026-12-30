@@ -1,5 +1,5 @@
 #!/bin/bash
-# Construit build/core-eraser.app, ou /Applications/Core-Eraser.app avec --install. Demande Xcode (les macros de SwiftUI ne sont pas dans les seuls outils en ligne de commande).
+# Builds build/core-eraser.app, or /Applications/Core-Eraser.app with --install. Needs Xcode (SwiftUI macros are not in the command line tools alone).
 set -eu
 
 ROOT="$(cd "$(dirname "$0")" && pwd -P)"
@@ -12,13 +12,13 @@ VERSION="$(cat "$ROOT/VERSION")"
 ID="io.github.benjaminbusselet.core-eraser"
 SOURCES=("$ROOT"/app/Sources/*/*.swift)
 
-# Tout est préparé à part : une erreur de compilation laisse l'app précédente en place
+# Everything is prepared apart: a compilation error leaves the previous app in place
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 NEW="$TMP/core-eraser.app"
 mkdir -p "$NEW/Contents/MacOS" "$NEW/Contents/Resources" "$(dirname "$APP")"
 
-# App universelle (puce Apple et Intel) : une compilation par architecture, réunies par lipo
+# Universal app (Apple chip and Intel): one build per architecture, joined by lipo
 JOBS=()
 for ARCH in arm64 x86_64; do
     swiftc -O -swift-version 5 -parse-as-library -target "$ARCH-apple-macos13.0" "${SOURCES[@]}" -o "$TMP/$ARCH" &
@@ -27,7 +27,7 @@ done
 for JOB in "${JOBS[@]}"; do wait "$JOB"; done
 lipo -create "$TMP/arm64" "$TMP/x86_64" -output "$NEW/Contents/MacOS/core-eraser"
 
-# Icône : dessinée par app/icon.swift, déclinée dans toutes les tailles
+# Icon: drawn by app/icon.swift, made in every size
 swiftc -swift-version 5 "$ROOT/app/icon.swift" -o "$TMP/icon"
 mkdir "$TMP/AppIcon.iconset"
 "$TMP/icon" "$TMP/icon.png"
@@ -53,7 +53,7 @@ plutil -insert CFBundleLocalizations -json '["fr","en"]' "$PLIST"
 plutil -insert CFBundleURLTypes -json "[{\"CFBundleURLName\":\"$ID\",\"CFBundleURLSchemes\":[\"core-eraser\"]}]" "$PLIST"
 plutil -insert NSHighResolutionCapable -bool true "$PLIST"
 
-# Signature avec le certificat local stable (créé par sign-setup.sh), sinon signature ad hoc
+# Signed with the stable local certificate (created by sign-setup.sh), otherwise ad hoc
 IDENTITY="core-eraser local signing"
 if security find-certificate -c "$IDENTITY" >/dev/null 2>&1; then
     codesign --force --sign "$IDENTITY" --identifier "$ID" "$NEW"
@@ -63,7 +63,7 @@ else
     codesign --force --sign - "$NEW"
 fi
 codesign --verify --strict "$NEW"
-# Ne remplace qu'une version de cette app, jamais une autre du même nom
+# Only replaces a version of this app, never another one with the same name
 if [ -e "$APP" ] && [ "$(plutil -extract CFBundleIdentifier raw "$APP/Contents/Info.plist" 2>/dev/null)" != "$ID" ]; then
     echo "Error: $APP is another app, nothing replaced." >&2
     exit 1

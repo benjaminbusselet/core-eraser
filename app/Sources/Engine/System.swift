@@ -1,10 +1,10 @@
-// Maintenance, état du Mac, réseau, réglages cachés, surveillance de la Corbeille.
+// Maintenance, state of the Mac, network, hidden settings, Trash watching.
 import AppKit
 
 struct Reading: Identifiable {
     let name: String
     let value: String
-    let good: Bool?             // nil : non mesuré
+    let good: Bool?             // nil: not measured
     var id: String { name }
 }
 
@@ -13,12 +13,12 @@ struct DiskSpace {
     var used: Int { total - free }
 }
 
-/// Réglage de macOS absent des Réglages Système.
+/// macOS setting missing from System Settings.
 struct HiddenSetting {
-    let id: String                  // « domaine clé », montré dans Détails
+    let id: String                  // "domain key", shown in Détails
     let group: String, name: String, desc: String
-    let value: AnyHashable          // valeur quand le réglage est activé
-    let relaunch: String            // app à relancer
+    let value: AnyHashable          // value when the setting is enabled
+    let relaunch: String            // app to restart
     var domain: String { id.components(separatedBy: " ")[0] }
     var key: String { id.components(separatedBy: " ")[1] }
 }
@@ -46,7 +46,7 @@ let hiddenSettings: [HiddenSetting] = [
           desc: "Fichiers plus légers que le PNG d'origine.", value: "jpg", relaunch: "SystemUIServer")
 ]
 
-/// Lecture et écriture des réglages de macOS ; remplaçable dans les tests.
+/// Reads and writes macOS settings; replaceable in tests.
 struct PrefStore {
     var get: (String, String) -> Any?
     var set: (String, String, Any?) -> Void
@@ -75,14 +75,14 @@ extension Engine {
         ]
     }
 
-    // MARK: état du Mac
+    // MARK: state of the Mac
 
     func diskSpace() -> DiskSpace {
         let values = try? FileManager.default.attributesOfFileSystem(forPath: home)
         return DiskSpace(total: ((values?[.systemSize] as? Int) ?? 0) / 1024, free: ((values?[.systemFreeSize] as? Int) ?? 0) / 1024)
     }
 
-    /// Un refus d'accès sur l'un de ces dossiers suffit ; un dossier absent est ignoré.
+    /// One refused access among these folders is enough; a missing folder is ignored.
     func hasFullDiskAccess() -> Bool {
         !["Library/Safari", "Library/Mail", "Library/Messages", ".Trash"].contains { folder in
             do { _ = try FileManager.default.contentsOfDirectory(atPath: "\(home)/\(folder)"); return false } catch {
@@ -91,7 +91,7 @@ extension Engine {
         }
     }
 
-    /// État SMART du disque. Très sollicité, diskutil répond parfois « Not Supported » à tort : jusqu'à trois lectures.
+    /// SMART state of the disk. Under load, diskutil sometimes wrongly answers "Not Supported": up to three reads.
     static func diskReading(pause: TimeInterval = 0.5, _ read: () -> String?) -> Reading {
         for attempt in 1...3 {
             let smart = read() ?? ""
@@ -104,10 +104,10 @@ extension Engine {
         return Reading(name: t("Disque"), value: t("Non mesuré"), good: nil)
     }
 
-    /// Vérification de la structure du disque, en lecture seule.
+    /// Checks the disk structure, read-only.
     static let verifyDisk = Op.command(["diskutil", "verifyVolume", "/"])
 
-    /// Conclusion de cette vérification : sain seulement si macOS l'écrit.
+    /// Conclusion of this check: healthy only if macOS says so.
     static func diskVerdict(_ result: ShellResult) -> (ok: Bool, message: String) {
         let text = result.out + result.err
         if text.contains("corrupt") || text.contains("needs to be repaired") { return (false, t("Erreurs trouvées sur le disque. Répare-le avec Utilitaire de disque.")) }
@@ -142,7 +142,7 @@ extension Engine {
         (try? PropertyListSerialization.propertyList(from: Data(Shell.run(args).out.utf8), format: nil)) as? [String: Any] ?? [:]
     }
 
-    // MARK: réseau
+    // MARK: network
 
     func networkReport() -> String {
         var dns: [String] = [], first = false
@@ -173,7 +173,7 @@ extension Engine {
         return t("%@ Mbit/s reçus, %@ envoyés", String(Int(down / 1_000_000)), String(Int(up / 1_000_000)))
     }
 
-    // MARK: réglages cachés
+    // MARK: hidden settings
 
     private var originalsFile: String { "\(data)/reglages-origine.plist" }
 
@@ -181,7 +181,7 @@ extension Engine {
         let now = prefs.get(setting.domain, setting.key)
         switch setting.value.base {
         case is Bool:
-            // Selon qui l'a écrit, « oui » est un booléen, un nombre ou un texte
+            // Depending on who wrote it, "yes" is a boolean, a number or a text
             return (now as? NSNumber)?.boolValue ?? ["1", "yes", "true"].contains((now as? String ?? "").lowercased())
         case let number as Int: return (now as? NSNumber)?.doubleValue == Double(number)
         default: return now as? String == setting.value.base as? String
@@ -195,7 +195,7 @@ extension Engine {
         }
     }
 
-    /// La valeur d'origine est notée avant le premier changement.
+    /// The original value is recorded before the first change.
     func apply(_ setting: HiddenSetting, on: Bool) {
         guard on != isOn(setting) else { return }
         var originals = plist(originalsFile)
@@ -207,7 +207,7 @@ extension Engine {
         prefs.set(setting.domain, setting.key, on ? setting.value.base : nil)
     }
 
-    /// Remet chaque réglage changé par core-eraser à sa valeur d'origine.
+    /// Puts every setting changed by core-eraser back to its original value.
     func restoreSettings() {
         let originals = plist(originalsFile)
         var relaunch = Set<String>()
@@ -222,7 +222,7 @@ extension Engine {
 
     // MARK: surveillances
 
-    /// launchd relance l'app elle-même quand un de ces dossiers change : elle a l'accès complet au disque.
+    /// launchd starts the app itself when one of these folders changes: it has Full Disk Access.
     enum Watch: String, CaseIterable { case trash = "sentinel", startup }
 
     private func agent(_ name: String) -> String { "\(library)/LaunchAgents/\(appID).\(name).plist" }
@@ -237,7 +237,7 @@ extension Engine {
             if watch == .startup { try? FileManager.default.removeItem(atPath: startupFile) }
             return
         }
-        // Ce qui est déjà là ne sera pas signalé
+        // What is already there will not be reported
         if watch == .startup { try noteStartup() }
         try installAgent(watch)
     }
@@ -252,7 +252,7 @@ extension Engine {
         Shell.run(["launchctl", "bootstrap", "gui/\(getuid())", path])
     }
 
-    /// Vrai si la surveillance lance une app qui n'est plus à sa place (déplacée ou renommée).
+    /// True if the watcher starts an app that is no longer in place (moved or renamed).
     func isBroken(_ watch: Watch) -> Bool {
         guard let program = (plist(agent(watch.rawValue))["ProgramArguments"] as? [String])?.first else { return false }
         return !exists(program)
@@ -260,14 +260,14 @@ extension Engine {
 
     static func program(_ info: [String: Any]) -> String { info["Program"] as? String ?? (info["ProgramArguments"] as? [String])?.first ?? "" }
 
-    /// Ce que lance vraiment un service : le script plutôt que l'interpréteur (/bin/bash). Vide si ce programme n'existe plus.
+    /// What a service really runs: the script rather than the interpreter (/bin/bash). Empty if that program no longer exists.
     static func livePrograms(_ info: [String: Any]) -> [String] {
         let all = ([program(info)] + (info["ProgramArguments"] as? [String] ?? [])).filter { $0.hasPrefix("/") }
         let own = all.filter { path in !["/bin/", "/sbin/", "/usr/bin/", "/usr/sbin/"].contains { path.hasPrefix($0) } }
         return (own.isEmpty ? all : own).filter(exists)
     }
 
-    /// Services dont le programme existe encore : fichier, nom et programmes.
+    /// Services whose program still exists: file, name and programs.
     func liveServices() -> [(file: String, label: String, programs: [String])] {
         startupFolders.flatMap(children).filter { $0.hasSuffix(".plist") }.compactMap { file in
             let info = plist(file), programs = Engine.livePrograms(info)
@@ -275,7 +275,7 @@ extension Engine {
         }
     }
 
-    /// Fichiers des dossiers de démarrage et programme lancé par chacun, sans ceux de Core-Eraser.
+    /// Files of the startup folders and the program each one runs, except those of Core-Eraser.
     private func startupEntries() -> [String: String] {
         let mine = Set(Watch.allCases.map { agent($0.rawValue) })
         let files = startupFolders.flatMap(children).filter { $0.hasSuffix(".plist") && !mine.contains($0) }
@@ -287,7 +287,7 @@ extension Engine {
         try PropertyListSerialization.data(fromPropertyList: startupEntries(), format: .xml, options: 0).write(to: URL(fileURLWithPath: startupFile))
     }
 
-    /// Services ajoutés, ou dont le programme a changé, depuis le dernier passage.
+    /// Services added, or whose program changed, since the last run.
     func newStartup() -> [(file: String, program: String)] {
         guard exists(startupFile) else { return [] }
         let known = plist(startupFile)
@@ -295,9 +295,9 @@ extension Engine {
     }
 
     func startupCheck() {
-        Thread.sleep(forTimeInterval: 1)    // laisse le fichier finir de s'écrire
+        Thread.sleep(forTimeInterval: 1)    // lets the file finish being written
         let added = newStartup()
-        // Noté avant l'alerte : un service n'est signalé qu'une fois
+        // Recorded before the alert: a service is reported only once
         try? noteStartup()
         for (file, program) in added {
             let name = plist(file)["Label"] as? String ?? shortName(file)
@@ -305,7 +305,7 @@ extension Engine {
         }
     }
 
-    /// Alerte de macOS, affichée même quand l'app est fermée. « link » : écran à ouvrir.
+    /// macOS alert, shown even when the app is closed. "link": screen to open.
     private func alert(_ text: String, _ button: String, link: String) {
         var answer: CFOptionFlags = 0
         CFUserNotificationDisplayAlert(0, kCFUserNotificationNoteAlertLevel, nil, nil, nil, "Core-Eraser" as CFString, text as CFString,
@@ -320,7 +320,7 @@ extension Engine {
         try? FileManager.default.removeItem(atPath: path)
     }
 
-    /// Apps arrivées dans la Corbeille depuis moins de 2 minutes, avec leurs fichiers restés en place.
+    /// Apps that reached the Trash less than 2 minutes ago, with their files left in place.
     func recentlyTrashed() -> [(app: String, files: [String])] {
         let fresh = children(trash).filter { path in
             var info = stat()
@@ -329,7 +329,7 @@ extension Engine {
         guard !fresh.isEmpty else { return [] }
         let apps = installed()
         return fresh.compactMap { app in
-            // App encore installée ailleurs (ex : copie faite avant de retirer la partie Intel) : rien à signaler
+            // App still installed elsewhere (e.g. copy made before removing the Intel part): nothing to report
             if apps.has(bundleID(app).lowercased()) { return nil }
             let files = relatedFiles(appKeys(app)).filter { !apps.has(entryKey(($0 as NSString).lastPathComponent)) }
             return files.isEmpty ? nil : (app, files)

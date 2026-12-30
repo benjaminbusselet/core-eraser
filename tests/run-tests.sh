@@ -1,5 +1,5 @@
 #!/bin/bash
-# Compile le moteur de l'app avec ses tests, puis les lance. Usage : tests/run-tests.sh
+# Builds the app's engine with its tests, then runs them. Usage: tests/run-tests.sh
 set -eu
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"

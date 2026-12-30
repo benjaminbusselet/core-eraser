@@ -1,4 +1,4 @@
-// Lancement des commandes de macOS et de Homebrew, sans jamais passer par un interpréteur de commandes.
+// Runs the commands of macOS and Homebrew, never through a shell.
 import Foundation
 
 struct ShellResult {
@@ -7,7 +7,7 @@ struct ShellResult {
     let err: String
     var ok: Bool { status == 0 }
     var lines: [String] { out.split(separator: "\n").map(String.init) }
-    /// Dernières lignes utiles à afficher en cas d'échec.
+    /// Last useful lines to show on failure.
     var problem: String {
         let text = (err.isEmpty ? out : err).trimmingCharacters(in: .whitespacesAndNewlines)
         return text.split(separator: "\n").suffix(4).joined(separator: "\n")
@@ -15,7 +15,7 @@ struct ShellResult {
 }
 
 enum Shell {
-    /// Une app ne reçoit pas le PATH du terminal : sans ces dossiers, Homebrew et npm seraient introuvables.
+    /// An app does not get the PATH of the terminal: without these folders, Homebrew and npm would not be found.
     static let folders = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
 
     static func find(_ tool: String) -> String? {
@@ -35,8 +35,8 @@ enum Shell {
         env["PATH"] = folders.joined(separator: ":")
         env["HOMEBREW_NO_AUTO_UPDATE"] = "1"
         env["HOMEBREW_NO_ENV_HINTS"] = "1"
-        env["PYTHONDONTWRITEBYTECODE"] = "1"   // sinon pip3 recrée le cache de Python à chaque analyse
-        env["LC_ALL"] = "en_US.UTF-8"   // sorties lues par l'app : toujours en anglais
+        env["PYTHONDONTWRITEBYTECODE"] = "1"   // otherwise pip3 creates Python's cache again at every scan
+        env["LC_ALL"] = "en_US.UTF-8"   // output read by the app: always in English
         process.environment = env
         let out = Pipe(), err = Pipe()
         process.standardOutput = out
@@ -45,7 +45,7 @@ enum Shell {
         do { try process.run() } catch {
             return ShellResult(status: 126, out: "", err: error.localizedDescription)
         }
-        // Les deux sorties sont lues en même temps : une seule pleine bloquerait la commande
+        // Both outputs are read at the same time: a single full one would block the command
         var errData = Data()
         let group = DispatchGroup()
         DispatchQueue.global().async(group: group) { errData = err.fileHandleForReading.readDataToEndOfFile() }
@@ -57,7 +57,7 @@ enum Shell {
     }
 }
 
-/// Tailles sur le disque, en Ko, de plusieurs chemins (0 si illisible).
+/// Sizes on disk, in KB, of several paths (0 if unreadable).
 func diskSizes(_ paths: [String]) -> [String: Int] {
     var sizes: [String: Int] = [:]
     let known = paths.filter { !$0.contains("\n") }
@@ -71,13 +71,13 @@ func diskSizes(_ paths: [String]) -> [String: Int] {
     return sizes
 }
 
-/// Vrai si le chemin existe, lien cassé compris.
+/// True if the path exists, broken links included.
 func exists(_ path: String) -> Bool {
     var info = stat()
     return lstat(path, &info) == 0
 }
 
-/// Dossier réservé à macOS : même un administrateur ne peut pas l'effacer.
+/// Folder reserved for macOS: even an administrator cannot delete it.
 func isLocked(_ path: String) -> Bool {
     var info = stat()
     guard lstat(path, &info) == 0 else { return errno == EPERM }
@@ -89,7 +89,7 @@ func isFolder(_ path: String) -> Bool {
     return FileManager.default.fileExists(atPath: path, isDirectory: &folder) && folder.boolValue
 }
 
-/// Chemins complets du contenu d'un dossier, triés ; vide s'il est absent ou illisible.
+/// Full paths of the content of a folder, sorted; empty if missing or unreadable.
 func children(_ folder: String) -> [String] {
     ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted().map { "\(folder)/\($0)" }
 }
@@ -101,5 +101,5 @@ func plist(_ path: String) -> [String: Any] {
 
 func bundleID(_ bundle: String) -> String { plist("\(bundle)/Contents/Info.plist")["CFBundleIdentifier"] as? String ?? "" }
 
-/// Nom sans dossier ni extension.
+/// Name without folder or extension.
 func shortName(_ path: String) -> String { ((path as NSString).lastPathComponent as NSString).deletingPathExtension }

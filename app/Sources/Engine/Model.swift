@@ -1,4 +1,4 @@
-// Ce que l'app affiche et exécute : des éléments, faits de cibles précises.
+// What the app shows and runs: items, made of precise targets.
 import Foundation
 
 enum Risk: Int, Comparable {
@@ -6,20 +6,20 @@ enum Risk: Int, Comparable {
     static func < (a: Risk, b: Risk) -> Bool { a.rawValue < b.rawValue }
 }
 
-/// Action exacte sur une cible. L'app n'en connaît pas d'autres ; Engine.perform vérifie chacune avant d'agir.
+/// Exact action on a target. The app knows no others; Engine.perform checks each one before acting.
 enum Op: Hashable {
-    case trash(String)              // vers la Corbeille
+    case trash(String)              // to the Trash
     case erase(String)              // effacement direct (caches, journaux, .DS_Store)
-    case eraseContents(String)      // vide un dossier « Caches » de conteneur, sans le supprimer
-    case adminErase(String)         // effacement direct avec droits administrateur
-    case npx(String)                // dossier d'un outil npx
-    case firefoxHistory(String)     // visites effacées, favoris gardés
+    case eraseContents(String)      // empties the "Caches" folder of a container, without deleting it
+    case adminErase(String)         // direct deletion with administrator rights
+    case npx(String)                // folder of an npx tool
+    case firefoxHistory(String)     // visits deleted, bookmarks kept
     case zshHistory(String)         // Corbeille, puis fichier vide
-    case thin(String)               // retire la partie Intel d'une app
-    case service(String, String)    // fichier, nom du service
+    case thin(String)               // removes the Intel part of an app
+    case service(String, String)    // file, name of the service
     case systemExtension(String)
-    case setting(String, Bool)      // réglage caché, activé ou non
-    case access(String)             // accès enregistrés pour une app absente
+    case setting(String, Bool)      // hidden setting, enabled or not
+    case access(String)             // access recorded for a missing app
     case command([String])
     case admin([String])
 }
@@ -29,7 +29,7 @@ struct Target: Identifiable, Hashable {
     var kb = 0
     var id: Op { op }
 
-    /// Fichier ou dossier concerné, s'il y en a un.
+    /// File or folder concerned, if any.
     var path: String? {
         switch op {
         case .trash(let p), .erase(let p), .eraseContents(let p), .adminErase(let p), .npx(let p), .firefoxHistory(let p),
@@ -38,7 +38,7 @@ struct Target: Identifiable, Hashable {
         }
     }
 
-    /// Texte exact montré dans « Détails ».
+    /// Exact text shown in "Détails".
     var label: String {
         switch op {
         case .command(let args), .admin(let args):
@@ -66,13 +66,13 @@ struct Item: Identifiable {
     let desc: String
     let risk: Risk
     var targets: [Target]
-    var on = false                  // coché au départ
-    var fate = ""                   // ce que devient l'élément
-    var blocked = ""                // raison qui empêche de le cocher
-    var info: [String] = []         // précisions, par exemple ce qu'une commande effacera
-    var exclusive: String?          // élément à décocher quand celui-ci est coché
+    var on = false                  // checked at first
+    var fate = ""                   // what becomes of the item
+    var blocked = ""                // reason why it cannot be checked
+    var info: [String] = []         // details, for example what a command will delete
+    var exclusive: String?          // item to uncheck when this one is checked
     var kb: Int { targets.reduce(0) { $0 + $1.kb } }
-    /// Cibles cochées par la case de la catégorie : ni les lignes bloquées, ni celles où il faut choisir l'une ou l'autre.
+    /// Targets checked by the category checkbox: neither blocked lines, nor those where one or the other must be chosen.
     var groupTargets: [Target] { blocked.isEmpty && exclusive == nil ? targets : [] }
 }
 
@@ -83,18 +83,18 @@ struct Outcome: Identifiable {
     var message = ""
 }
 
-/// Chemin raccourci pour l'affichage.
+/// Shortened path, for display.
 func tilde(_ path: String) -> String {
     let home = NSHomeDirectory()
     return path == home || path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
 }
 
-/// Taille lisible : Mo et Go en français, MB et GB en anglais.
+/// Readable size: Mo and Go in French, MB and GB in English.
 func sizeText(_ kb: Int) -> String {
     let french = appLang == "fr"
     let units = french ? ["Ko", "Mo", "Go", "To"] : ["KB", "MB", "GB", "TB"]
     var value = Double(kb), index = 0
-    // Trois chiffres au plus : 1012 Ko s'écrit 1 Mo
+    // Three digits at most: 1012 KB is written 1 MB
     while value >= 999.5 && index < units.count - 1 { value /= 1024; index += 1 }
     let digits = index < 2 || value >= 100 ? 0 : 1
     let number = String(format: "%.\(digits)f", value)

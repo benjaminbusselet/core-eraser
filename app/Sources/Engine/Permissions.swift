@@ -1,9 +1,9 @@
-// Accès enregistrés par macOS pour des apps supprimées : Réglages Système ne les montre plus.
+// Access recorded by macOS for deleted apps: System Settings no longer shows it.
 import AppKit
 import SQLite3
 
 extension Engine {
-    /// Apps inscrites dans la liste des accès ; vide si elle n'est pas lisible (accès complet au disque absent).
+    /// Apps in the access list; empty if it cannot be read (no Full Disk Access).
     func accessClients() -> [String] {
         var db: OpaquePointer?, row: OpaquePointer?
         defer { sqlite3_finalize(row); sqlite3_close(db) }
@@ -19,7 +19,7 @@ extension Engine {
         return path
     }
 
-    /// Raison du refus, ou nil : seulement une app absente, désignée par son identifiant.
+    /// Reason for the refusal, or nil: only a missing app, given by its identifier.
     func refusal(clearing client: String) -> String? {
         if client == appID { return t("Élément protégé") }
         guard client.range(of: "^[A-Za-z0-9][A-Za-z0-9._-]*$", options: .regularExpression) != nil, !client.hasPrefix("com.apple."),
@@ -27,10 +27,10 @@ extension Engine {
         return nil
     }
 
-    /// Efface tous les accès d'une app absente, puis relit la liste. Renvoie le problème, ou nil.
+    /// Deletes every access of a missing app, then reads the list again. Returns the problem, or nil.
     func clearAccess(of client: String) -> String? {
         var result = ShellResult(status: 1, out: "", err: "")
-        // tccutil refuse une app absente : une app vide de même identifiant prend sa place un instant
+        // tccutil refuses a missing app: an empty app with the same identifier takes its place for a moment
         withEmptyApp(client) {
             for turn in 0..<6 where !result.ok {
                 if turn > 0 { usleep(500_000) }
@@ -38,7 +38,7 @@ extension Engine {
             }
         }
         guard result.ok else { return result.problem.isEmpty ? t("Échec") : result.problem }
-        // macOS écrit la liste avec un léger retard
+        // macOS writes the list with a slight delay
         for _ in 0..<10 where accessClients().contains(client) { usleep(200_000) }
         return accessClients().contains(client) ? t("macOS garde cet accès.") : nil
     }
@@ -49,7 +49,7 @@ extension Engine {
         defer {
             _ = accessTool([Engine.lsregister, "-u", app])
             try? FileManager.default.removeItem(atPath: folder)
-            if isNew { rmdir(parent) }      // ne retire qu'un dossier vide
+            if isNew { rmdir(parent) }      // only removes an empty folder
         }
         do {
             try FileManager.default.createDirectory(atPath: "\(app)/Contents/MacOS", withIntermediateDirectories: true)

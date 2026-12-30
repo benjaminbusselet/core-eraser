@@ -1,12 +1,12 @@
-// Textes : écrits en français dans le code, traduits ici en anglais.
+// Texts: written in French in the code, translated into English here.
 import Foundation
 
 nonisolated(unsafe) var appLang = "fr"
 
-/// Texte dans la langue choisie ; %@ est remplacé par les valeurs données.
+/// Text in the chosen language; %@ is replaced by the given values.
 func t(_ french: String, _ values: String...) -> String {
     let text = appLang == "fr" ? french : english[french] ?? french
-    // Une valeur peut contenir « % » : remplacement direct, sans format
+    // A value may contain "%": direct replacement, without a format
     var parts = text.components(separatedBy: "%@")
     var result = parts.removeFirst()
     for (index, part) in parts.enumerated() { result += (index < values.count ? values[index] : "%@") + part }

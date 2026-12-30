@@ -1,8 +1,8 @@
-// Nettoyage : caches, journaux, navigateurs, outils de développement, historique du terminal.
+// Cleaning: caches, logs, browsers, developer tools, terminal history.
 import AppKit
 import SQLite3
 
-/// Dossiers de profils des navigateurs de la famille Chrome, dans Application Support.
+/// Profile folders of the Chrome family of browsers, in Application Support.
 private let chromeFolders = ["com.google.chrome": "Google/Chrome", "org.chromium.chromium": "Chromium",
                              "com.brave.browser": "BraveSoftware/Brave-Browser", "com.microsoft.edgemac": "Microsoft Edge",
                              "com.vivaldi.vivaldi": "Vivaldi", "company.thebrowser.browser": "Arc/User Data"]
@@ -66,9 +66,9 @@ extension Engine {
         }
         items = web.flatMap { group in items.filter { $0.group == group } }
 
-        // Caches et journaux du dossier perso
+        // Caches and logs of the home folder
         let system = t("Apps et système")
-        let tools = ["Homebrew", "pip"]     // vidés plus bas, par leurs propres commandes
+        let tools = ["Homebrew", "pip"]     // emptied below, by their own commands
         var appCaches: [Target] = [], appleCaches: [Target] = [], toolCaches: [Target] = []
         for path in children("\(library)/Caches") + children("\(library)/Containers") where !taken.contains(path) {
             let name = (path as NSString).lastPathComponent, key = entryKey(name)
@@ -97,7 +97,7 @@ extension Engine {
                 line.range(of: #"\d{4}-\d{2}-\d{2}-\d{6}"#, options: .regularExpression).map { Target(op: .admin(["tmutil", "deletelocalsnapshots", String(line[$0])])) }
             }, fate: admin)
 
-        // Développement
+        // Development
         let dev = t("Développement")
         add("xcode", dev, "Xcode", t("Fichiers de construction. La prochaine sera plus longue."), .safe,
             children("\(library)/Developer/Xcode/DerivedData").filter { !holdsProtected($0) }.map { Target(op: .erase($0)) }, fate: gone)
@@ -136,7 +136,7 @@ extension Engine {
         add("zsh", t("Terminal"), t("Historique du terminal"), t("Ferme le Terminal avant, sinon il réécrit l'historique en quittant."), .check,
             (commands + sessions).filter { !isProtected($0.path!) }, fate: toTrash)
 
-        // Tailles, en une fois
+        // Sizes, all at once
         let sizes = diskSizes(items.flatMap(\.targets).compactMap(\.path))
         for i in items.indices {
             for j in items[i].targets.indices { if let path = items[i].targets[j].path { items[i].targets[j].kb = sizes[path] ?? 0 } }
@@ -144,7 +144,7 @@ extension Engine {
         return items
     }
 
-    /// Taille écrite par Homebrew en fin de ligne : « … (12.3MB) » ou « … (4 files, 12.3MB) ».
+    /// Size printed by Homebrew at the end of a line: "… (12.3MB)" or "… (4 files, 12.3MB)".
     static func homebrewSize(_ line: String) -> Int? {
         guard let range = line.range(of: #"[0-9.]+[KMG]?B\)$"#, options: .regularExpression) else { return nil }
         let text = line[range].dropLast(2)
@@ -159,27 +159,27 @@ extension Engine {
     }
     func npxFolder() -> String { npmCache() + "/_npx" }
     private func pipCache() -> String {
-        // Sans les outils d'Apple, /usr/bin/pip3 ouvrirait une fenêtre d'installation
+        // Without Apple's tools, /usr/bin/pip3 would open an installation window
         guard let tool = Shell.find("pip3"), tool != "/usr/bin/pip3" || isFolder("/Library/Developer/CommandLineTools") else { return "" }
         return Shell.run(["pip3", "cache", "dir"]).out.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     // MARK: Firefox
 
-    /// Profils de Firefox ou de Firefox Developer Edition (reconnus à leur nom).
+    /// Profiles of Firefox or Firefox Developer Edition (recognized by name).
     private func firefoxProfiles(developer: Bool) -> [String] {
         children("\(library)/Application Support/Firefox/Profiles").filter { isFolder($0) && $0.contains("dev-edition") == developer }
     }
 
-    /// Efface les visites, garde les favoris. Une copie de la base part d'abord à la Corbeille.
-    /// Faux seulement si la base ne contient plus aucune visite : le fichier, lui, reste pour les favoris.
+    /// Deletes the visits, keeps the bookmarks. A copy of the database goes to the Trash first.
+    /// False only if the database no longer holds any visit: the file itself stays, for the bookmarks.
     static func hasFirefoxHistory(_ path: String) -> Bool {
         guard exists(path) else { return false }
-        // Des changements attendent dans le journal de la base : elle n'est pas lisible seule
+        // Changes are waiting in the database journal: it cannot be read on its own
         if let wal = try? FileManager.default.attributesOfItem(atPath: path + "-wal")[.size] as? Int, wal > 0 { return true }
         var db: OpaquePointer?, row: OpaquePointer?
         defer { sqlite3_finalize(row); sqlite3_close(db) }
-        // « immutable » : lecture sans créer de fichier à côté de la base
+        // "immutable": reads without creating a file beside the database
         guard sqlite3_open_v2(URL(fileURLWithPath: path).absoluteString + "?immutable=1", &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nil) == SQLITE_OK,
               sqlite3_prepare_v2(db, "SELECT EXISTS(SELECT 1 FROM moz_historyvisits) OR EXISTS(SELECT 1 FROM moz_inputhistory)", -1, &row, nil) == SQLITE_OK,
               sqlite3_step(row) == SQLITE_ROW else { return true }

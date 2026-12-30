@@ -1,15 +1,15 @@
-// Règles de sécurité et exécution : tout ce qui modifie le Mac passe par perform().
+// Safety rules and execution: everything that changes the Mac goes through perform().
 import Foundation
 
 let appID = "io.github.benjaminbusselet.core-eraser"
 
 final class Engine: @unchecked Sendable {
     let home: String
-    let data: String                // réglages de core-eraser
+    let data: String                // core-eraser settings
     var dryRun = false
     var prefs: PrefStore
     var accessBase = "/Library/Application Support/com.apple.TCC/TCC.db"
-    var accessTool: ([String]) -> ShellResult = { Shell.run($0) }   // remplacé dans les tests
+    var accessTool: ([String]) -> ShellResult = { Shell.run($0) }   // replaced in tests
     var locate: (String) -> String? = Engine.locate
     private let lock = NSLock()
     private var protectedCache: [String]?
@@ -23,14 +23,14 @@ final class Engine: @unchecked Sendable {
     var library: String { "\(home)/Library" }
     var trash: String { "\(home)/.Trash" }
 
-    // MARK: éléments protégés
+    // MARK: protected items
 
     private var protectedFile: String { "\(data)/exclusions.txt" }
     private var protectedLines: [String] {
         ((try? String(contentsOfFile: protectedFile, encoding: .utf8)) ?? "").components(separatedBy: "\n")
     }
 
-    /// Lignes de la liste, « ~ » remplacé par le dossier perso.
+    /// Lines of the list, with "~" replaced by the home folder.
     var protected: [String] {
         lock.lock(); defer { lock.unlock() }
         if let protectedCache { return protectedCache }
@@ -60,7 +60,7 @@ final class Engine: @unchecked Sendable {
         try saveProtected(protectedLines.filter { $0 != path && $0 != short(path) })
     }
 
-    /// Vrai si le chemin est protégé, ou s'il appartient à core-eraser. Les jokers * sont acceptés.
+    /// True if the path is protected, or belongs to core-eraser. * wildcards are accepted.
     func isProtected(_ path: String) -> Bool {
         if path == data || path.hasPrefix(data + "/") { return true }
         let name = (path as NSString).lastPathComponent
@@ -68,12 +68,12 @@ final class Engine: @unchecked Sendable {
         return protected.contains { fnmatch($0, path, 0) == 0 || fnmatch($0 + "/*", path, 0) == 0 }
     }
 
-    /// Vrai si effacer ce chemin emporterait un élément protégé.
+    /// True if deleting this path would take a protected item with it.
     func holdsProtected(_ path: String) -> Bool {
         isProtected(path) || (protected + [data]).contains { $0.hasPrefix(path + "/") }
     }
 
-    // MARK: contrôles
+    // MARK: checks
 
     static func isClean(_ path: String) -> Bool {
         path.hasPrefix("/") && !path.contains("\n") && !path.components(separatedBy: "/").contains("..")
@@ -84,7 +84,7 @@ final class Engine: @unchecked Sendable {
         path.hasPrefix(folder + "/") && !path.dropFirst(folder.count + 1).isEmpty && !path.dropFirst(folder.count + 1).contains("/")
     }
 
-    /// Raison du refus, ou nil si l'effacement direct est permis.
+    /// Reason for the refusal, or nil if direct deletion is allowed.
     func refusal(erasing path: String, contentsOnly: Bool) -> String? {
         guard Engine.isClean(path) else { return t("Chemin refusé") }
         if holdsProtected(path) { return t("Élément protégé") }
@@ -110,7 +110,7 @@ final class Engine: @unchecked Sendable {
 
     static let archivedLog = #"^/private/var/log/.+\.(gz|bz2|[0-9])$"#
 
-    /// Seules ces commandes, avec ces arguments, peuvent recevoir les droits administrateur.
+    /// Only these commands, with these arguments, can get administrator rights.
     func adminAllowed(_ args: [String]) -> Bool {
         guard let tool = args.first, !args.contains(where: { $0.contains("\n") || $0.contains("\0") }) else { return false }
         let rest = Array(args.dropFirst())
@@ -145,16 +145,16 @@ final class Engine: @unchecked Sendable {
 
     static func quote(_ text: String) -> String { "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'" }
 
-    /// Texte exécuté par la fenêtre du système : chaque commande signale sa réussite ou son échec, après ses messages.
+    /// Text run by the system dialog: each command reports success or failure, after its messages.
     static func adminScript(_ commands: [[String]]) -> String {
         commands.enumerated().map { index, args in
-            // Un service déjà arrêté ne doit pas empêcher son retrait
+            // A service that is already stopped must not prevent its removal
             let soft = args.starts(with: ["launchctl", "bootout"]) ? " || true" : ""
             return "{ " + args.map(quote).joined(separator: " ") + soft + "; } 2>&1 && echo CE_OK_\(index) || echo CE_KO_\(index)"
         }.joined(separator: "; ") + "; true"
     }
 
-    /// Relit la sortie d'adminScript : commandes réussies, et message propre à chaque échec.
+    /// Reads the output of adminScript: commands that worked, and the message of each failure.
     static func adminResults(_ lines: [String]) -> (done: Set<Int>, errors: [Int: String]) {
         var done = Set<Int>(), errors: [Int: String] = [:], text: [String] = []
         for line in lines {
@@ -167,7 +167,7 @@ final class Engine: @unchecked Sendable {
         return (done, errors)
     }
 
-    /// Une seule demande de mot de passe pour toutes les commandes. « message » : échec de la demande elle-même.
+    /// A single password prompt for all commands. "message": failure of the prompt itself.
     private func runAdmin(_ commands: [[String]]) -> (done: Set<Int>, errors: [Int: String], message: String) {
         let script = Engine.adminScript(commands).replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
         let result = Shell.run(["osascript", "-e", "do shell script \"\(script)\" with administrator privileges without altering line endings"])
@@ -178,7 +178,7 @@ final class Engine: @unchecked Sendable {
         return (done, errors, "")
     }
 
-    /// Place libre dans la Corbeille : jamais d'écrasement.
+    /// Free name in the Trash: never overwrites.
     func trashPlace(for path: String, taken: Set<String> = []) -> String {
         let name = (path as NSString).lastPathComponent
         var place = "\(trash)/\(name)", n = 1
@@ -186,7 +186,7 @@ final class Engine: @unchecked Sendable {
         return place
     }
 
-    // MARK: exécution
+    // MARK: execution
 
     func perform(_ targets: [Target], progress: (String) -> Void = { _ in }) -> [Outcome] {
         var results: [Outcome] = []
@@ -214,7 +214,7 @@ final class Engine: @unchecked Sendable {
                 finish(target, nil)
             } catch {
                 var info = stat()
-                // App installée par un .pkg : elle appartient au système, seul un administrateur peut la déplacer
+                // App installed by a .pkg: it belongs to the system, only an administrator can move it
                 if path.hasPrefix("/Applications/"), lstat(path, &info) == 0, info.st_uid == 0 {
                     taken.insert(place)
                     later(target, [["mv", path, place]], gone: path)
@@ -280,7 +280,7 @@ final class Engine: @unchecked Sendable {
                 let result = Shell.run(args)
                 if target.op == Engine.verifyDisk {
                     let verdict = Engine.diskVerdict(result)
-                    // En échec, le message de macOS suit la conclusion
+                    // On failure, the macOS message follows the conclusion
                     finish(target, verdict.ok ? nil : [verdict.message, result.problem].filter { !$0.isEmpty }.joined(separator: "\n"), verdict.message)
                 } else { finish(target, result.ok ? nil : result.problem) }
             case .admin(let args): later(target, [args])
@@ -310,7 +310,7 @@ final class Engine: @unchecked Sendable {
 
     func serviceDomain(_ path: String) -> String { path.hasPrefix("/Library/LaunchDaemons/") ? "system" : "gui/\(getuid())" }
 
-    /// Vrai si un programme lancé utilise ce dossier.
+    /// True if a running program uses this folder.
     func isUsed(_ folder: String) -> Bool {
         let pattern = folder.map { "[]\\.*^$+?(){}|".contains($0) ? "\\\($0)" : "\($0)" }.joined()
         return Shell.run(["pgrep", "-f", "--", pattern + "/"]).ok

@@ -1,11 +1,11 @@
-// Fenêtre principale, accueil, réseau et réglages.
+// Main window, home, network and settings.
 import SwiftUI
 import AppKit
 
 @main
 enum Main {
     static func main() {
-        // Lancée par launchd pour une surveillance : pas de fenêtre
+        // Started by launchd for a watch: no window
         let args = CommandLine.arguments
         if let index = args.firstIndex(of: "--run") {
             let engine = Engine()
@@ -27,7 +27,7 @@ struct CoreEraserApp: App {
     var body: some Scene {
         WindowGroup("Core-Eraser") {
             ContentView().environmentObject(state).frame(minWidth: 1000, minHeight: 540)
-                .onOpenURL { state.open($0) }.handlesExternalEvents(preferring: ["*"], allowing: ["*"])   // jamais de seconde fenêtre
+                .onOpenURL { state.open($0) }.handlesExternalEvents(preferring: ["*"], allowing: ["*"])   // never a second window
         }
         .defaultSize(width: 1120, height: 760)
         Settings { SettingsView().environmentObject(state) }
@@ -66,7 +66,7 @@ struct ContentView: View {
         .toolbar {
             Toggle(t("Simulation"), isOn: $state.dryRun).toggleStyle(.checkbox).padding(.horizontal, 8).help(t("Montre ce qui serait fait, sans rien modifier."))
         }
-        // Revérifie au retour des Réglages Système
+        // Checks again when coming back from System Settings
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in state.refresh() }
     }
 }
@@ -95,7 +95,7 @@ struct AccessBanner: View {
     }
 }
 
-/// Pastille de couleur, toujours avec un texte.
+/// Colored dot, always with a text.
 struct Badge: View {
     let text: String
     let color: Color

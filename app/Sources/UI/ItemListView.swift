@@ -1,4 +1,4 @@
-// Liste d'éléments à cocher, avec Détails, confirmation et résultat.
+// List of items to check, with details, confirmation and result.
 import SwiftUI
 import AppKit
 
@@ -74,7 +74,7 @@ struct ItemListView: View {
     }
 
     private var list: some View {
-        // Pas de List : elle garde parfois l'ancienne hauteur des lignes quand leur contenu change
+        // No List: it sometimes keeps the old height of the rows when their content changes
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if !model.warning.isEmpty { Label(model.warning, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange).padding(.vertical, 8) }
@@ -94,7 +94,7 @@ struct ItemListView: View {
         }
     }
 
-    /// Titre de catégorie : sa case coche toutes les lignes affichées, avec un tiret si une partie seulement l'est.
+    /// Category title: its checkbox checks every row shown, with a dash if only some are.
     private func groupHeader(_ name: String, _ items: [Item]) -> some View {
         let sources = model.kind == .hidden ? [] : items.flatMap { item in item.groupTargets.map { model.binding($0, of: item) } }
         let kb = items.reduce(0) { $0 + $1.kb }
@@ -102,13 +102,13 @@ struct ItemListView: View {
         return HStack(spacing: 12) {
             if sources.isEmpty { title } else { Toggle(sources: sources, isOn: \.self) { title }.toggleStyle(.checkbox) }
             Spacer()
-            // Aligné sur la colonne des tailles, à gauche des boutons Détails
+            // Aligned with the size column, left of the Détails buttons
             if kb > 0 { Text(sizeText(kb)).font(.callout.bold()).monospacedDigit().foregroundStyle(.secondary).padding(.trailing, 96) }
         }
         .padding(.top, 18).padding(.bottom, 6)
     }
 
-    /// Dans Désinstaller, la recherche porte sur les apps, pas sur leurs fichiers.
+    /// In Désinstaller, the search applies to apps, not to their files.
     private var appGroups: [(name: String, items: [Item])] {
         var names: [String] = []
         for item in model.items where !names.contains(item.group) { names.append(item.group) }
@@ -153,20 +153,20 @@ struct ItemListView: View {
 struct ItemRow: View {
     let item: Item
     @ObservedObject var model: ListModel
-    /// Colonne étroite : la pastille passe sous le texte, qui garde toute la largeur.
+    /// Narrow column: the dot goes below the text, which keeps the full width.
     private var narrow: Bool { model.kind == .uninstall }
     private var isOpen: Bool { model.open.contains(item.id) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
-                // Case à trois états : tout, une partie, rien
+                // Three-state checkbox: all, some, none
                 if item.targets.isEmpty { title } else {
                     Toggle(sources: item.targets.map { model.binding($0, of: item) }, isOn: \.self) { title }
                         .toggleStyle(.checkbox).disabled(!item.blocked.isEmpty)
                 }
                 if item.targets.isEmpty, item.id.hasSuffix(".app") {
-                    // Mise à jour que seule l'app sait faire
+                    // Update that only the app can do
                     Button(t("Ouvrir")) { NSWorkspace.shared.open(URL(fileURLWithPath: item.id)) }.accessibilityLabel(t("Ouvrir") + " : " + item.name)
                 } else {
                     if !narrow { badge }
@@ -221,7 +221,7 @@ struct ItemRow: View {
     }
 }
 
-/// Liste courte : affichée en entier. Liste longue : défile dans un cadre fermé par un trait.
+/// Short list: shown in full. Long list: scrolls in a frame closed by a line.
 struct ShortScroll<Content: View>: View {
     let count: Int
     let limit: Int
@@ -236,7 +236,7 @@ struct ShortScroll<Content: View>: View {
     }
 }
 
-/// Liste exacte de ce qui va être traité, avant d'agir.
+/// Exact list of what will be processed, before acting.
 struct ConfirmView: View {
     @EnvironmentObject private var state: AppState
     @Environment(\.dismiss) private var dismiss

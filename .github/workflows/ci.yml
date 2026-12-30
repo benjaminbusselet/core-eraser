@@ -1,5 +1,5 @@
-# À chaque envoi : shellcheck, tests, puis construction de l'app, sur un seul Mac de GitHub (ils sont parfois rares).
-# Sur un tag v*, l'app est jointe à la release, seulement si tout a réussi.
+# On every push: shellcheck, tests, then build of the app, on a single Mac at GitHub (they are sometimes scarce).
+# On a v* tag, the app is attached to the release, only if everything passed.
 name: CI
 
 on:
@@ -8,7 +8,7 @@ on:
   pull_request:
     paths-ignore: ["**.md", LICENSE]
 
-# Un envoi plus récent sur la même branche remplace l'essai en cours
+# A later push on the same branch replaces the running one
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true

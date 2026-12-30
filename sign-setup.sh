@@ -1,7 +1,7 @@
 #!/bin/bash
-# Crée une fois pour toutes un certificat de signature local, auto-signé, dans le trousseau de session.
-# build-app.sh signe ensuite l'app avec lui : l'accès complet au disque survit aux recompilations.
-# Sans compte développeur Apple. macOS demande le mot de passe de session pour approuver le certificat.
+# Creates once and for all a local, self-signed signing certificate in the login keychain.
+# build-app.sh then signs the app with it: Full Disk Access survives rebuilds.
+# No Apple developer account. macOS asks for the login password to approve the certificate.
 set -eu
 
 NAME="core-eraser local signing"
@@ -16,7 +16,7 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 PASS="$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 24)"
 
-# LibreSSL de macOS : format PKCS#12 lisible par « security import »
+# macOS LibreSSL: PKCS#12 format readable by "security import"
 /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
     -subj "/CN=$NAME" \
     -addext "keyUsage=critical,digitalSignature" \

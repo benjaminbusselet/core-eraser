@@ -1,4 +1,4 @@
-// Mises à jour, partie Intel, services, plug-ins et traces d'installation.
+// Updates, Intel part, services, plug-ins and installation records.
 import Foundation
 
 extension Engine {
@@ -6,7 +6,7 @@ extension Engine {
 
     struct Cask { let token: String; let apps: [String]; let receipt: String }
 
-    /// Apps installées par Homebrew, d'après les fiches qu'il garde.
+    /// Apps installed by Homebrew, according to the records it keeps.
     func casks(root: String? = nil) -> [Cask] {
         let folders = root.map { [$0] } ?? ["/opt/homebrew/Caskroom", "/usr/local/Caskroom"]
         return folders.flatMap(children).compactMap { folder in
@@ -48,7 +48,7 @@ extension Engine {
                 var (token, old, new) = versions(entry)
                 if missing.contains(where: { $0.token == token }) { continue }
                 let app = casks.first { $0.token == token }?.apps.compactMap(place).first
-                // Une app qui s'est mise à jour seule : c'est sa propre version qui compte
+                // An app that updated itself: its own version is the one that counts
                 if let app, let real = plist("\(app)/Contents/Info.plist")["CFBundleShortVersionString"] as? String {
                     old = real
                     if !Engine.isNewer(new.components(separatedBy: ",")[0], than: real) { continue }
@@ -69,7 +69,7 @@ extension Engine {
                                   risk: .safe, targets: [Target(op: .command(["brew", "upgrade"] + others.map(\.0)))], on: true, fate: brewFate, info: others.map(\.1)))
             }
         }
-        // Apps qui publient leurs versions (Sparkle) : la mise à jour se fait dans l'app
+        // Apps that publish their versions (Sparkle): the update is done in the app
         let feeds = removableApps().filter { caskName($0) == nil }.compactMap { app -> (String, String, String)? in
             let info = plist("\(app)/Contents/Info.plist")
             guard let feed = info["SUFeedURL"] as? String, let version = info["CFBundleShortVersionString"] as? String else { return nil }
@@ -86,7 +86,7 @@ extension Engine {
         return items
     }
 
-    /// Dernière version annoncée par l'éditeur, en https seulement.
+    /// Latest version announced by the vendor, over https only.
     static func sparkleLatest(_ feed: String) -> String? {
         guard feed.hasPrefix("https://") else { return nil }
         let xml = Shell.run(["curl", "-fsSL", "--proto", "=https", "--proto-redir", "=https", "--max-time", "15", feed]).out
@@ -103,7 +103,7 @@ extension Engine {
 
     struct Slice { let offset: Int, size: Int, isArm: Bool, isIntel: Bool }
 
-    /// Parties d'un programme universel, lues dans son en-tête ; vide pour tout autre fichier.
+    /// Parts of a universal program, read in its header; empty for any other file.
     static func slices(_ path: String) -> [Slice] {
         guard let file = FileHandle(forReadingAtPath: path) else { return [] }
         defer { try? file.close() }
@@ -132,7 +132,7 @@ extension Engine {
         guard sysctlbyname("hw.optional.arm64", &arm, &size, nil, 0) == 0, arm == 1 else { return [] }
         return removableApps().compactMap { app in
             var info = stat()
-            // Celles de l'App Store appartiennent au système
+            // Those from the App Store belong to the system
             guard lstat(app, &info) == 0, info.st_uid == getuid(), !holdsProtected(app) else { return nil }
             let files = universalFiles(app)
             let kb = files.reduce(0) { $0 + $1.intel.size } / 1024
@@ -160,17 +160,17 @@ extension Engine {
                 try part.write(to: URL(fileURLWithPath: file.path), options: .atomic)
                 try FileManager.default.setAttributes([.posixPermissions: mode ?? 0o755], ofItemAtPath: file.path)
             }
-            // Une signature locale ne peut pas remplir les exigences liées à l'éditeur : elles ne sont pas gardées
+            // A local signature cannot meet the requirements tied to the vendor: they are not kept
             if Shell.run(["codesign", "--force", "--deep", "--preserve-metadata=entitlements,flags,runtime", "--sign", "-", app]).ok,
                Shell.run(["codesign", "--verify", "--deep", "--strict", app]).ok { return (nil, t("Copie dans la Corbeille : %@", shortName(backup))) }
         } catch {}
-        // Échec : l'app d'origine est remise
+        // Failure: the original app is put back
         try? FileManager.default.removeItem(atPath: app)
         return Shell.run(["ditto", backup, app]).ok ? (t("Échec : l'app d'origine a été remise."), "")
             : (t("Échec : l'app d'origine est dans la Corbeille (%@).", shortName(backup)), "")
     }
 
-    // MARK: démarrage et extensions
+    // MARK: startup and extensions
 
     private enum Owner { case present, sameTeam, missing, unknown }
 
@@ -204,7 +204,7 @@ extension Engine {
                 .first { $0.trimmingCharacters(in: .whitespaces).hasPrefix("state = ") } ?? ""
             let status = state.isEmpty ? t("Non chargé") : state.hasSuffix("= running") ? t("En marche") : t("En attente")
             let lost = !program.hasPrefix("/") ? false : !exists(program)
-            // Programme rangé hors des dossiers d'outils d'apps (ex : script de l'utilisateur) : rien ne dit que son app est absente
+            // Program stored outside the folders of app tools (e.g. a user's script): nothing says that its app is missing
             let own = Engine.livePrograms(info).contains { !$0.hasPrefix("/Library/") && !$0.hasPrefix(library + "/") }
             let found = owner(label, program, apps)
             let (group, risk) = describe(found == .missing && own ? .unknown : found)

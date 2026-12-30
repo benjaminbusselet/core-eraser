@@ -1,4 +1,4 @@
-// Dessine l'icône de l'app (1024 × 1024) : une gomme qui efface. Usage : icon <fichier.png>
+// Draws the app icon (1024 × 1024): an eraser at work. Usage: icon <file.png>
 import AppKit
 
 let side = 1024
@@ -8,16 +8,16 @@ NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: image)
 func color(_ hex: Int) -> NSColor {
     NSColor(red: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
 }
-// Fond arrondi, aux marges des icônes de macOS
+// Rounded background, with the margins of macOS icons
 let ground = NSBezierPath(roundedRect: NSRect(x: 100, y: 100, width: 824, height: 824), xRadius: 185, yRadius: 185)
 NSGradient(starting: color(0x0b4fb3), ending: color(0x3f9bff))!.draw(in: ground, angle: 90)
 ground.addClip()
-// Trait à moitié effacé
+// Half-erased line
 color(0xffffff).withAlphaComponent(0.35).setFill()
 NSBezierPath(roundedRect: NSRect(x: 180, y: 262, width: 664, height: 44), xRadius: 22, yRadius: 22).fill()
 color(0xffffff).setFill()
 NSBezierPath(roundedRect: NSRect(x: 180, y: 262, width: 210, height: 44), xRadius: 22, yRadius: 22).fill()
-// Gomme inclinée, posée sur le trait
+// Tilted eraser, placed on the line
 let turn = NSAffineTransform()
 turn.translateX(by: 560, yBy: 545)
 turn.rotate(byDegrees: 42)

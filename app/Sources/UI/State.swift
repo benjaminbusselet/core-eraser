@@ -1,4 +1,4 @@
-// État de l'app : langue, simulation, écrans et leurs listes.
+// State of the app: language, dry run, screens and their lists.
 import SwiftUI
 
 enum Page: String, CaseIterable, Identifiable {
@@ -99,7 +99,7 @@ enum SortOrder: String, CaseIterable {
     }
 }
 
-/// Une liste d'éléments à cocher : analyse, sélection, exécution, résultat.
+/// A list of items to check: scan, selection, execution, result.
 @MainActor
 final class ListModel: ObservableObject {
     let kind: ListKind
@@ -115,9 +115,9 @@ final class ListModel: ObservableObject {
     @Published var outcomes: [Outcome] = []
     @Published var summary = ""
     @Published var warning = ""
-    @Published var apps: [AppInfo] = []     // écran Désinstaller
+    @Published var apps: [AppInfo] = []     // Désinstaller screen
     @Published var app: AppInfo?
-    private var original = Set<Op>()        // réglages cachés déjà actifs
+    private var original = Set<Op>()        // hidden settings already enabled
     private var scanNumber = 0
 
     init(kind: ListKind, engine: Engine) { self.kind = kind; self.engine = engine }
@@ -151,7 +151,7 @@ final class ListModel: ObservableObject {
             case .hidden: return (engine.settingItems(), "")
             }
         }.value
-        // Une analyse plus récente a pu partir entre-temps
+        // A later scan may have started in the meantime
         guard number == scanNumber else { return }
         items = found
         warning = note
@@ -167,7 +167,7 @@ final class ListModel: ObservableObject {
         await scan()
     }
 
-    // MARK: sélection
+    // MARK: selection
 
     var groups: [(name: String, items: [Item])] {
         let words = query.lowercased()
@@ -180,7 +180,7 @@ final class ListModel: ObservableObject {
             default: return a.name.localizedStandardCompare(b.name) == .orderedAscending
             }
         }
-        // Les groupes gardent l'ordre de l'analyse
+        // Groups keep the order of the scan
         var names: [String] = []
         for item in items where !names.contains(item.group) { names.append(item.group) }
         return names.compactMap { name in
@@ -200,7 +200,7 @@ final class ListModel: ObservableObject {
         checked = Set(items.filter { $0.risk == .safe && $0.blocked.isEmpty }.flatMap(\.targets).map(\.op))
     }
 
-    /// Cibles à traiter, dans l'ordre de la liste.
+    /// Targets to process, in the order of the list.
     var chosen: [Target] {
         let all = items.flatMap(\.targets)
         guard kind == .hidden else { return all.filter { checked.contains($0.op) } }
@@ -213,7 +213,7 @@ final class ListModel: ObservableObject {
     var chosenKB: Int { chosen.reduce(0) { $0 + $1.kb } }
     var worst: Risk { chosenItems.map(\.risk).max() ?? .safe }
 
-    // MARK: exécution
+    // MARK: execution
 
     func run() async {
         let engine = engine, targets = chosen, simulated = engine.dryRun
@@ -231,7 +231,7 @@ final class ListModel: ObservableObject {
             func work(_ list: [Target]) -> [Outcome] {
                 engine.perform(list) { label in Task { @MainActor in self.step = label } }
             }
-            // L'app d'abord : si elle ne part pas, ses fichiers et sa fiche Homebrew restent
+            // The app first: if it does not go, its files and Homebrew record stay
             guard self.kind == .uninstall, let first = targets.first, case .trash(let path) = first.op, path.hasSuffix(".app") else { return work(targets) }
             let head = work([first])
             return head.allSatisfy(\.ok) ? head + work(Array(targets.dropFirst())) : head
@@ -245,7 +245,7 @@ final class ListModel: ObservableObject {
     }
 
     static func describe(_ results: [Outcome], kind: ListKind, simulated: Bool) -> String {
-        // La vérification du disque donne sa conclusion, à la suite du résultat des autres actions
+        // The disk check gives its conclusion, after the result of the other actions
         if !simulated, let disk = results.first(where: { $0.target.op == Engine.verifyDisk }) {
             let verdict = String(disk.message.prefix { $0 != "\n" }), others = results.filter { $0.target.op != Engine.verifyDisk }
             return others.isEmpty ? verdict : describe(others, kind: kind, simulated: false) + " " + verdict
@@ -280,7 +280,7 @@ final class AppState: ObservableObject {
     init() {
         appLang = Self.savedLanguage(engine)
         lang = appLang
-        // Nettoyage au branchement du disque Time Machine : retiré de l'app, son service aussi
+        // Cleaning when the Time Machine disk is connected: removed from the app, and its service too
         engine.removeAgent("tm-clean")
         if Bundle.main.bundlePath.hasSuffix(".app") {
             for watch in Engine.Watch.allCases where engine.isBroken(watch) { try? engine.installAgent(watch) }
@@ -325,7 +325,7 @@ final class AppState: ObservableObject {
         try? FileManager.default.createDirectory(atPath: engine.data, withIntermediateDirectories: true)
         try? value.write(toFile: "\(engine.data)/lang", atomically: true, encoding: .utf8)
         appLang = value
-        models = [:]        // les listes portent des textes traduits : elles sont refaites
+        models = [:]        // the lists hold translated texts: they are built again
         health = []
         lang = value
         Task { await loadHealth() }
@@ -346,7 +346,7 @@ final class AppState: ObservableObject {
         })
     }
 
-    /// Lien core-eraser://… envoyé par une alerte : change d'écran, rien d'autre.
+    /// core-eraser://… link sent by an alert: changes screen, nothing else.
     func open(_ url: URL) {
         if url.host == "services" { go(.startup, .services); Task { await model(.services).scan() } } else { go(.home) }
     }

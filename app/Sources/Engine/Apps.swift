@@ -1,8 +1,8 @@
-// Apps installées : identifiants, fichiers liés, restes d'apps supprimées.
+// Installed apps: identifiers, related files, leftovers of deleted apps.
 import AppKit
 import Security
 
-/// Dossiers de ~/Library où les apps rangent leurs fichiers.
+/// Folders of ~/Library where apps store their files.
 let libraryFolders = ["Application Support", "Caches", "Containers", "Group Containers", "Preferences", "Saved Application State",
                       "HTTPStorages", "WebKit", "Logs", "Application Scripts", "LaunchAgents"]
 
@@ -14,7 +14,7 @@ struct AppInfo: Identifiable, Hashable {
     var name: String { shortName(path) }
 }
 
-/// Clé d'une entrée de ~/Library, en minuscules : sans extension, préfixe d'éditeur ni « group. ».
+/// Key of a ~/Library entry, in lowercase: without extension, vendor prefix or "group.".
 func entryKey(_ name: String) -> String {
     var key = name
     for pattern in [#"\.(plist|savedState|binarycookies)$"#, #"^[A-Z0-9]{10}\."#, #"^(systemgroup|groups?)\."#] {
@@ -23,7 +23,7 @@ func entryKey(_ name: String) -> String {
     return key.lowercased()
 }
 
-/// Vrai si la clé correspond à l'un des identifiants : identique, variante « identifiant.suffixe », ou début du nom.
+/// True if the key matches one of the identifiers: identical, "identifier.suffix" variant, or start of the name.
 func keyMatches<S: Sequence>(_ key: String, _ list: S) -> Bool where S.Element == String {
     !key.isEmpty && list.contains { line in
         !line.isEmpty && (key == line || key.hasPrefix(line + ".") || line.hasPrefix(key + ".") || line.hasPrefix(key + " "))
@@ -39,10 +39,10 @@ private func signature(_ path: String) -> [String: Any] {
     return info as? [String: Any] ?? [:]
 }
 
-/// Éditeur inscrit dans la signature, nil s'il est absent.
+/// Vendor written in the signature, nil if missing.
 func teamID(_ path: String) -> String? { signature(path)[kSecCodeInfoTeamIdentifier as String] as? String }
 
-/// Identifiants d'une app : elle, ses extensions, son nom et ses groupes partagés.
+/// Identifiers of an app: itself, its extensions, its name and its shared groups.
 func appKeys(_ app: String) -> Set<String> {
     let parts = children("\(app)/Contents/PlugIns").filter { $0.hasSuffix(".appex") }
         + children("\(app)/Contents/Library/LoginItems").filter { $0.hasSuffix(".app") }
@@ -57,13 +57,13 @@ func appKeys(_ app: String) -> Set<String> {
     return Set(keys.map { $0.lowercased() })
 }
 
-/// Ce qui est installé, relevé une fois par analyse.
+/// What is installed, collected once per scan.
 struct Installed {
     let keys: Set<String>
     let vendors: Set<String>
     let teams: Set<String>
 
-    /// Identifiant connu, ou simple nom d'éditeur (« mozilla » pour Firefox).
+    /// Known identifier, or plain vendor name ("mozilla" for Firefox).
     func has(_ key: String) -> Bool { keyMatches(key, keys) || vendors.contains(key) }
 }
 
@@ -72,11 +72,11 @@ extension Engine {
         ["/Applications", "/Applications/Utilities", "\(home)/Applications", "/System/Applications", "/System/Applications/Utilities"]
     }
 
-    /// Apps qu'on peut déplacer : les liens (Safari, protégé par macOS) sont exclus.
+    /// Apps that can be moved: links (Safari, protected by macOS) are excluded.
     func removableApps() -> [String] {
         (children("/Applications") + children("\(home)/Applications")).filter {
             $0.hasSuffix(".app") && isFolder($0) && (try? FileManager.default.destinationOfSymbolicLink(atPath: $0)) == nil
-                && bundleID($0) != appID    // pas elle-même
+                && bundleID($0) != appID    // not itself
         }
     }
 
@@ -88,13 +88,13 @@ extension Engine {
             let found = appKeys(apps[index]), team = teamID(apps[index])
             lock.lock(); keys.formUnion(found); if let team { teams.insert(team) }; lock.unlock()
         }
-        // Apps auxiliaires rangées dans Application Support (ex : GoogleUpdater de Chrome)
+        // Helper apps stored in Application Support (e.g. GoogleUpdater from Chrome)
         for root in ["\(library)/Application Support", "/Library/Application Support"] where exists(root) {
             for app in Shell.run(["find", root, "-maxdepth", "6", "-name", "*.app", "-type", "d", "-prune"]).lines {
                 keys.insert(bundleID(app).lowercased())
             }
         }
-        // Apps rangées ailleurs, mais ouvertes ou lancées au démarrage
+        // Apps stored elsewhere, but open or started at login
         let launched = liveServices().flatMap(\.programs).compactMap { path in path.range(of: ".app/").map { String(path[..<$0.lowerBound]) + ".app" } }
         let open = NSWorkspace.shared.runningApplications.compactMap { $0.bundleURL?.path }.filter { $0.hasSuffix(".app") }
         for app in Set(launched + open).subtracting(apps) where !app.hasPrefix("/System/") { keys.formUnion(appKeys(app)) }
@@ -110,7 +110,7 @@ extension Engine {
         NSWorkspace.shared.runningApplications.contains { $0.bundleURL?.path == app }
     }
 
-    /// Demande à l'app de quitter, comme Cmd+Q, et attend 15 secondes au plus.
+    /// Asks the app to quit, like Cmd+Q, and waits 15 seconds at most.
     func quit(_ app: String) -> Bool {
         NSWorkspace.shared.runningApplications.filter { $0.bundleURL?.path == app }.forEach { $0.terminate() }
         for _ in 0..<30 {
@@ -120,14 +120,14 @@ extension Engine {
         return false
     }
 
-    /// Fichiers de ~/Library liés à ces identifiants.
+    /// Files of ~/Library related to these identifiers.
     func relatedFiles(_ keys: Set<String>, folders: [String] = libraryFolders) -> [String] {
         folders.flatMap { children("\(library)/\($0)") }.filter {
             keyMatches(entryKey(($0 as NSString).lastPathComponent), keys) && !isProtected($0)
         }
     }
 
-    // MARK: désinstallation
+    // MARK: uninstalling
 
     func uninstallItems(_ app: String) -> [Item] {
         let keys = appKeys(app)
@@ -143,7 +143,7 @@ extension Engine {
                               targets: [Target(op: .command(["brew", "uninstall", "--cask", "--force", cask]))], on: true,
                               fate: t("Commande Homebrew lancée telle quelle.")))
         }
-        // Fichiers aussi reconnus par une autre app : à part, jamais cochés
+        // Files also claimed by another app: listed apart, never checked
         var kinds: [String: [String]] = [:], shared: [String: [String]] = [:]
         for file in files {
             let folder = file.dropFirst(library.count + 1).components(separatedBy: "/")[0]
@@ -169,7 +169,7 @@ extension Engine {
         return items
     }
 
-    /// Avertit si l'app a des extensions système actives : macOS les garde après sa suppression.
+    /// Warns if the app has active system extensions: macOS keeps them after it is deleted.
     func extensionWarning(_ app: String) -> String {
         let own = children("\(app)/Contents/Library/SystemExtensions").filter { $0.hasSuffix(".systemextension") }.map(bundleID)
         guard !own.isEmpty else { return "" }
@@ -179,9 +179,9 @@ extension Engine {
                                     ids.joined(separator: ", "))
     }
 
-    // MARK: restes d'apps supprimées
+    // MARK: leftovers of deleted apps
 
-    /// Noms des composants de macOS : frameworks, programmes, services.
+    /// Names of the macOS components: frameworks, programs, services.
     private func systemNames() -> [String] {
         let system = "/System/Library/"
         let folders = [system + "PrivateFrameworks", system + "Frameworks", system + "CoreServices", "/System/Applications",
@@ -196,7 +196,7 @@ extension Engine {
 
     func leftovers() -> [Item] {
         let apps = installed(), system = systemNames(), services = liveServices()
-        // Service encore utile : ni son fichier, ni ceux qui portent son nom
+        // Service still in use: neither its file nor those bearing its name
         let used = Set(services.map(\.file)), labels = Set(services.map { $0.label.lowercased() })
         var found: [String: (name: String, sure: Bool, paths: [String])] = [:]
         for folder in libraryFolders {
@@ -205,7 +205,7 @@ extension Engine {
                 if key.isEmpty || key.hasPrefix(".") || key.hasPrefix("com.apple.") || name.contains("\n") || isProtected(path) { continue }
                 let sure = key.filter { $0 == "." }.count >= 2
                 if !sure {
-                    // Simple nom de dossier : seulement dans Application Support, et s'il ne vient pas de macOS
+                    // Plain folder name: only in Application Support, and if it does not come from macOS
                     guard folder == "Application Support", isFolder(path),
                           !system.contains(where: { key.hasPrefix($0) || $0.hasPrefix(key) }),
                           getxattr(path, "com.apple.provenance", nil, 0, 0, 0) >= 0 else { continue }
