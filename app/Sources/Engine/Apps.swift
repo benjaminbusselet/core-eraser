@@ -94,6 +94,10 @@ extension Engine {
                 keys.insert(bundleID(app).lowercased())
             }
         }
+        // Apps rangées ailleurs, mais ouvertes ou lancées au démarrage
+        let launched = liveServices().flatMap(\.programs).compactMap { path in path.range(of: ".app/").map { String(path[..<$0.lowerBound]) + ".app" } }
+        let open = NSWorkspace.shared.runningApplications.compactMap { $0.bundleURL?.path }.filter { $0.hasSuffix(".app") }
+        for app in Set(launched + open).subtracting(apps) where !app.hasPrefix("/System/") { keys.formUnion(appKeys(app)) }
         keys.remove("")
         let vendors = keys.compactMap { key -> String? in
             let parts = key.components(separatedBy: ".")
@@ -191,7 +195,9 @@ extension Engine {
     }
 
     func leftovers() -> [Item] {
-        let apps = installed(), system = systemNames()
+        let apps = installed(), system = systemNames(), services = liveServices()
+        // Service encore utile : ni son fichier, ni ceux qui portent son nom
+        let used = Set(services.map(\.file)), labels = Set(services.map { $0.label.lowercased() })
         var found: [String: (name: String, sure: Bool, paths: [String])] = [:]
         for folder in libraryFolders {
             for path in children("\(library)/\(folder)") {
@@ -204,7 +210,7 @@ extension Engine {
                           !system.contains(where: { key.hasPrefix($0) || $0.hasPrefix(key) }),
                           getxattr(path, "com.apple.provenance", nil, 0, 0, 0) >= 0 else { continue }
                 }
-                if apps.has(key) { continue }
+                if apps.has(key) || used.contains(path) || labels.contains(key) { continue }
                 found[key, default: (key, sure, [])].paths.append(path)
                 if !sure { found[key]?.name = name }
             }

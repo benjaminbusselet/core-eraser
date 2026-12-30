@@ -260,6 +260,21 @@ extension Engine {
 
     static func program(_ info: [String: Any]) -> String { info["Program"] as? String ?? (info["ProgramArguments"] as? [String])?.first ?? "" }
 
+    /// Ce que lance vraiment un service : le script plutôt que l'interpréteur (/bin/bash). Vide si ce programme n'existe plus.
+    static func livePrograms(_ info: [String: Any]) -> [String] {
+        let all = ([program(info)] + (info["ProgramArguments"] as? [String] ?? [])).filter { $0.hasPrefix("/") }
+        let own = all.filter { path in !["/bin/", "/sbin/", "/usr/bin/", "/usr/sbin/"].contains { path.hasPrefix($0) } }
+        return (own.isEmpty ? all : own).filter(exists)
+    }
+
+    /// Services dont le programme existe encore : fichier, nom et programmes.
+    func liveServices() -> [(file: String, label: String, programs: [String])] {
+        startupFolders.flatMap(children).filter { $0.hasSuffix(".plist") }.compactMap { file in
+            let info = plist(file), programs = Engine.livePrograms(info)
+            return programs.isEmpty ? nil : (file, info["Label"] as? String ?? "", programs)
+        }
+    }
+
     /// Fichiers des dossiers de démarrage et programme lancé par chacun, sans ceux de Core-Eraser.
     private func startupEntries() -> [String: String] {
         let mine = Set(Watch.allCases.map { agent($0.rawValue) })

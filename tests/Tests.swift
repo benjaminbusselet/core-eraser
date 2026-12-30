@@ -245,6 +245,21 @@ func startup() {
     check("démarrage : retrait non signalé", added().isEmpty)
 }
 
+func liveServices() {
+    let h = Home(), e = h.engine, folder = h.folder("Library/LaunchAgents"), script = h.file("dev/copie/copie.sh")
+    let app = h.app("CoreEraserCopie", "com.test.copie", in: "dev/copie"), program = h.file("dev/copie/CoreEraserCopie.app/Contents/MacOS/CoreEraserCopie")
+    func service(_ name: String, _ args: [String]) { (["Label": name, "ProgramArguments": args] as NSDictionary).write(toFile: "\(folder)/\(name).plist", atomically: true) }
+    service("com.test.copie-script", ["/bin/bash", script]); service("com.test.copie-app", [program])
+    service("com.test.mort-script", ["/bin/bash", "\(h.path)/absent.sh"]); service("com.test.mort-app", ["\(h.path)/Absente.app/Contents/MacOS/Absente"])
+    h.file("Library/Preferences/com.test.copie-script.plist"); h.file("Library/Preferences/com.test.copie.plist"); h.file("Library/Preferences/com.test.mort.plist")
+    let state = h.folder("Library/Application Support/CoreEraserCopie"), dead = h.folder("Library/Application Support/CoreEraserMort")
+    for path in [state, dead] { setxattr(path, "com.apple.provenance", "x", 1, 0, 0) }
+    let left = Set(e.leftovers().flatMap(\.targets).compactMap(\.path))
+    check("restes : script et app lancés au démarrage gardés", exists(app) && !left.contains { $0.contains("com.test.copie") })
+    check("restes : dossier d'une app lancée au démarrage gardé", !left.contains(state) && left.contains(dead))
+    check("restes : services sans programme toujours proposés", left.isSuperset(of: ["\(folder)/com.test.mort-script.plist", "\(folder)/com.test.mort-app.plist", "\(h.path)/Library/Preferences/com.test.mort.plist"]))
+}
+
 func access() {
     let h = Home(), base = "\(h.path)/TCC.db"
     var db: OpaquePointer?
@@ -314,6 +329,6 @@ func texts(_ root: String) {
     check("français : tailles", sizeText(1_572_864) == "1,5\u{a0}Go" && sizeText(2048) == "2\u{a0}Mo" && sizeText(1012) == "1\u{a0}Mo" && sizeText(999) == "999\u{a0}Ko")
 }
 
-security(); protection(); actions(); apps(); npx(); firefox(); settings(); software(); disk(); diskCheck(); startup(); access(); intel(); texts(CommandLine.arguments[1])
+security(); protection(); actions(); apps(); npx(); firefox(); settings(); software(); disk(); diskCheck(); startup(); liveServices(); access(); intel(); texts(CommandLine.arguments[1])
 print("\nRésultat : \(passed) réussi(s), \(failed) échec(s)")
 exit(failed == 0 ? 0 : 1)
