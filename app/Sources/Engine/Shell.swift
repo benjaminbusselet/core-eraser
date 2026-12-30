@@ -26,7 +26,7 @@ enum Shell {
     @discardableResult
     static func run(_ args: [String]) -> ShellResult {
         guard let name = args.first, let tool = find(name) else {
-            return ShellResult(status: 127, out: "", err: t("Commande introuvable : %@", args.first ?? ""))
+            return ShellResult(status: 127, out: "", err: t("Command not found: %@", args.first ?? ""))
         }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: tool)

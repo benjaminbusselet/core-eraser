@@ -134,14 +134,14 @@ extension Engine {
         let others = removableApps().filter { $0 != app }.map { ($0, appKeys($0)) }
         let files = relatedFiles(keys)
         let sizes = diskSizes([app] + files)
-        let toTrash = t("Mis à la Corbeille : récupérable tant que tu ne la vides pas.")
-        var items = [Item(id: app, group: t("Application"), name: shortName(app) + ".app", desc: t("L'app elle-même."), risk: .safe,
+        let toTrash = t("Moved to the Trash: you can put it back until you empty it.")
+        var items = [Item(id: app, group: t("Application"), name: shortName(app) + ".app", desc: t("The app itself."), risk: .safe,
                           targets: [Target(op: .trash(app), kb: sizes[app] ?? 0)], on: true, fate: toTrash)]
         if let cask = caskName(app) {
-            items.append(Item(id: "cask", group: t("Application"), name: t("Fiche Homebrew"),
-                              desc: t("Homebrew oublie l'app. Sinon il la croirait encore installée."), risk: .safe,
+            items.append(Item(id: "cask", group: t("Application"), name: t("Homebrew record"),
+                              desc: t("Homebrew forgets the app. Otherwise it would think it is still installed."), risk: .safe,
                               targets: [Target(op: .command(["brew", "uninstall", "--cask", "--force", cask]))], on: true,
-                              fate: t("Commande Homebrew lancée telle quelle.")))
+                              fate: t("Homebrew command, run as shown.")))
         }
         // Files also claimed by another app: listed apart, never checked
         var kinds: [String: [String]] = [:], shared: [String: [String]] = [:]
@@ -157,14 +157,14 @@ extension Engine {
         }
         func add(_ key: String, _ name: String, _ desc: String, _ risk: Risk, _ paths: [String]?) {
             guard let paths else { return }
-            items.append(Item(id: "\(app)-\(key)", group: t("Ses fichiers"), name: name, desc: desc, risk: risk,
+            items.append(Item(id: "\(app)-\(key)", group: t("Its files"), name: name, desc: desc, risk: risk,
                               targets: paths.map { Target(op: .trash($0), kb: sizes[$0] ?? 0) }, on: risk == .safe, fate: toTrash))
         }
-        add("prefs", t("Réglages"), t("Tes préférences dans cette app."), .safe, kinds["prefs"])
-        add("cache", t("Caches et fichiers temporaires"), t("Sans valeur une fois l'app partie."), .safe, kinds["cache"])
-        add("data", t("Données"), t("Peut contenir ton travail ou ton profil : vérifie avant."), .check, kinds["data"])
+        add("prefs", t("Settings"), t("Your preferences in this app."), .safe, kinds["prefs"])
+        add("cache", t("Caches and temporary files"), t("Worthless once the app is gone."), .safe, kinds["cache"])
+        add("data", t("Data"), t("May hold your work or your profile: check first."), .check, kinds["data"])
         for (name, paths) in shared.sorted(by: { $0.key < $1.key }) {
-            add("shared-\(name)", t("Partagé avec %@", name), t("L'autre app s'en sert peut-être encore."), .danger, paths)
+            add("shared-\(name)", t("Shared with %@", name), t("The other app may still use it."), .danger, paths)
         }
         return items
     }
@@ -175,7 +175,7 @@ extension Engine {
         guard !own.isEmpty else { return "" }
         let active = Shell.run(["systemextensionsctl", "list"]).lines.filter { $0.contains("[activated") }
         let ids = own.filter { id in !id.isEmpty && active.contains { $0.contains("\t\(id) (") } }
-        return ids.isEmpty ? "" : t("Extensions système actives : %@. macOS les gardera. Retire-les d'abord depuis l'app, puis redémarre.",
+        return ids.isEmpty ? "" : t("Active system extensions: %@. macOS will keep them. Remove them from the app first, then restart.",
                                     ids.joined(separator: ", "))
     }
 
@@ -217,14 +217,14 @@ extension Engine {
         }
         let sizes = diskSizes(found.values.flatMap(\.paths))
         return found.values.map { entry in
-            Item(id: entry.paths[0], group: entry.sure ? t("Reconnus par leur identifiant") : t("Reconnus par leur nom seulement"),
-                 name: entry.name, desc: entry.sure ? t("Aucune app installée ne porte cet identifiant.") : t("Vérifie que ce dossier ne te sert plus."),
+            Item(id: entry.paths[0], group: entry.sure ? t("Recognized by their identifier") : t("Recognized by name only"),
+                 name: entry.name, desc: entry.sure ? t("No installed app has this identifier.") : t("Check that you no longer need this folder."),
                  risk: entry.sure ? .safe : .check, targets: entry.paths.map { Target(op: .trash($0), kb: sizes[$0] ?? 0) },
-                 fate: t("Mis à la Corbeille : récupérable tant que tu ne la vides pas."))
+                 fate: t("Moved to the Trash: you can put it back until you empty it."))
         } + accessClients().filter { refusal(clearing: $0) == nil && !apps.has(entryKey($0)) }.map { client in
-            Item(id: "access:" + client, group: t("Accès d'apps supprimées"), name: client,
-                 desc: t("Ses accès au Mac restent enregistrés. Réglages Système ne les montre plus."), risk: .check,
-                 targets: [Target(op: .access(client))], fate: t("Effacé directement. Si tu réinstalles l'app, elle redemandera ses accès."))
+            Item(id: "access:" + client, group: t("Permissions of deleted apps"), name: client,
+                 desc: t("Its permissions are still recorded. System Settings no longer shows them."), risk: .check,
+                 targets: [Target(op: .access(client))], fate: t("Cleared directly. If you reinstall the app, it will ask for its permissions again."))
         }
     }
 }

@@ -25,16 +25,16 @@ extension Engine {
 
     func updates() -> [Item] {
         var items: [Item] = []
-        let brewFate = t("Commande Homebrew lancée telle quelle.")
+        let brewFate = t("Homebrew command, run as shown.")
         let casks = casks()
         func place(_ app: String) -> String? { ["/Applications/\(app)", "\(home)/Applications/\(app)"].first(where: exists) }
         let missing = casks.filter { !$0.apps.isEmpty && $0.apps.allSatisfy { place($0) == nil } }
         for cask in missing {
-            let group = t("Apps absentes"), name = shortName(cask.apps[0])
-            items.append(Item(id: "forget-\(cask.token)", group: group, name: t("%@ : oublier", name), desc: t("Homebrew la croit installée, mais elle n'est plus là."),
+            let group = t("Missing apps"), name = shortName(cask.apps[0])
+            items.append(Item(id: "forget-\(cask.token)", group: group, name: t("%@: forget", name), desc: t("Homebrew thinks it is installed, but it is gone."),
                               risk: .check, targets: [Target(op: .command(["brew", "uninstall", "--cask", "--force", cask.token]))],
                               fate: brewFate, exclusive: "again-\(cask.token)"))
-            items.append(Item(id: "again-\(cask.token)", group: group, name: t("%@ : réinstaller", name), desc: t("Télécharge et remet la dernière version."),
+            items.append(Item(id: "again-\(cask.token)", group: group, name: t("%@: reinstall", name), desc: t("Downloads and puts back the latest version."),
                               risk: .check, targets: [Target(op: .command(["brew", "reinstall", "--cask", cask.token]))],
                               fate: brewFate, exclusive: "forget-\(cask.token)"))
         }
@@ -53,7 +53,7 @@ extension Engine {
                     old = real
                     if !Engine.isNewer(new.components(separatedBy: ",")[0], than: real) { continue }
                 }
-                items.append(Item(id: token, group: t("Apps"), name: app.map(shortName) ?? token, desc: t("%@ vers %@, par Homebrew", old, new), risk: .safe,
+                items.append(Item(id: token, group: t("Apps"), name: app.map(shortName) ?? token, desc: t("%@ to %@, with Homebrew", old, new), risk: .safe,
                                   targets: [Target(op: .command(["brew", "upgrade", "--cask", token]))], on: true, fate: brewFate))
             }
             let chosen = Set(Shell.run(["brew", "leaves", "--installed-on-request"]).lines)
@@ -61,11 +61,11 @@ extension Engine {
             for entry in json["formulae"] as? [[String: Any]] ?? [] where entry["pinned"] as? Bool != true {
                 let (name, old, new) = versions(entry)
                 guard chosen.contains(name) else { others.append((name, "\(name) \(old) → \(new)")); continue }
-                items.append(Item(id: "f-\(name)", group: t("Paquets"), name: name, desc: t("%@ vers %@, par Homebrew", old, new), risk: .safe,
+                items.append(Item(id: "f-\(name)", group: t("Packages"), name: name, desc: t("%@ to %@, with Homebrew", old, new), risk: .safe,
                                   targets: [Target(op: .command(["brew", "upgrade", name]))], on: true, fate: brewFate))
             }
             if !others.isEmpty {
-                items.append(Item(id: "deps", group: t("Paquets"), name: t("Dépendances (%@)", String(others.count)), desc: t("Installées pour faire marcher les autres paquets."),
+                items.append(Item(id: "deps", group: t("Packages"), name: t("Dependencies (%@)", String(others.count)), desc: t("Installed to make the other packages work."),
                                   risk: .safe, targets: [Target(op: .command(["brew", "upgrade"] + others.map(\.0)))], on: true, fate: brewFate, info: others.map(\.1)))
             }
         }
@@ -80,8 +80,8 @@ extension Engine {
             let (app, version, feed) = feeds[index]
             guard let latest = Engine.sparkleLatest(feed), Engine.isNewer(latest, than: version) else { return }
             lock.lock(); defer { lock.unlock() }
-            items.append(Item(id: app, group: t("À mettre à jour dans l'app"), name: shortName(app), desc: t("%@ vers %@", version, latest), risk: .safe, targets: [],
-                              blocked: t("Ouvre l'app, puis son menu « Rechercher les mises à jour ».")))
+            items.append(Item(id: app, group: t("To update inside the app"), name: shortName(app), desc: t("%@ to %@", version, latest), risk: .safe, targets: [],
+                              blocked: t("Open the app, then use its “Check for Updates” menu.")))
         }
         return items
     }
@@ -137,18 +137,18 @@ extension Engine {
             let files = universalFiles(app)
             let kb = files.reduce(0) { $0 + $1.intel.size } / 1024
             guard kb >= 1024 else { return nil }
-            return Item(id: app, group: t("Apps concernées"), name: shortName(app), desc: t("Sa signature change : ses mises à jour peuvent échouer."), risk: .danger,
-                        targets: [Target(op: .thin(app), kb: kb)], fate: t("App modifiée sur place. Une copie complète va d'abord à la Corbeille."),
-                        blocked: isRunning(app) ? t("Ouvert : ferme %@ d'abord.", shortName(app)) : "", info: files.map { tilde($0.path) })
+            return Item(id: app, group: t("Apps concerned"), name: shortName(app), desc: t("Its signature changes: its updates may fail."), risk: .danger,
+                        targets: [Target(op: .thin(app), kb: kb)], fate: t("App changed in place. A full copy goes to the Trash first."),
+                        blocked: isRunning(app) ? t("Open: quit %@ first.", shortName(app)) : "", info: files.map { tilde($0.path) })
         }
     }
 
     func thin(_ app: String) -> (problem: String?, note: String) {
-        guard Engine.isClean(app), removableApps().contains(app), !holdsProtected(app), !isRunning(app) else { return (t("Chemin refusé"), "") }
+        guard Engine.isClean(app), removableApps().contains(app), !holdsProtected(app), !isRunning(app) else { return (t("Path refused"), "") }
         let stamp = DateFormatter()
         stamp.locale = Locale(identifier: "en_US_POSIX"); stamp.dateFormat = "yyyyMMdd-HHmmss"
-        let backup = "\(trash)/\(shortName(app)) (\(t("copie")) \(stamp.string(from: Date()))).app"
-        guard Shell.run(["ditto", app, backup]).ok else { return (t("Copie impossible : rien modifié."), "") }
+        let backup = "\(trash)/\(shortName(app)) (\(t("copy")) \(stamp.string(from: Date()))).app"
+        guard Shell.run(["ditto", app, backup]).ok else { return (t("Copy failed: nothing changed."), "") }
         do {
             for file in universalFiles(app) {
                 let mode = try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions]
@@ -162,12 +162,12 @@ extension Engine {
             }
             // A local signature cannot meet the requirements tied to the vendor: they are not kept
             if Shell.run(["codesign", "--force", "--deep", "--preserve-metadata=entitlements,flags,runtime", "--sign", "-", app]).ok,
-               Shell.run(["codesign", "--verify", "--deep", "--strict", app]).ok { return (nil, t("Copie dans la Corbeille : %@", shortName(backup))) }
+               Shell.run(["codesign", "--verify", "--deep", "--strict", app]).ok { return (nil, t("Copy in the Trash: %@", shortName(backup))) }
         } catch {}
         // Failure: the original app is put back
         try? FileManager.default.removeItem(atPath: app)
-        return Shell.run(["ditto", backup, app]).ok ? (t("Échec : l'app d'origine a été remise."), "")
-            : (t("Échec : l'app d'origine est dans la Corbeille (%@).", shortName(backup)), "")
+        return Shell.run(["ditto", backup, app]).ok ? (t("Failed: the original app was put back."), "")
+            : (t("Failed: the original app is in the Trash (%@).", shortName(backup)), "")
     }
 
     // MARK: startup and extensions
@@ -183,14 +183,14 @@ extension Engine {
 
     private func describe(_ owner: Owner) -> (group: String, risk: Risk) {
         switch owner {
-        case .present, .sameTeam: return (t("App présente"), .danger)
-        case .missing: return (t("App absente"), .check)
-        case .unknown: return (t("Origine inconnue"), .danger)
+        case .present, .sameTeam: return (t("App present"), .danger)
+        case .missing: return (t("App missing"), .check)
+        case .unknown: return (t("Unknown origin"), .danger)
         }
     }
 
     private func movedFate(_ path: String) -> String {
-        path.hasPrefix("/Library/") ? t("Mis à la Corbeille, avec ton mot de passe ou Touch ID.") : t("Mis à la Corbeille : récupérable tant que tu ne la vides pas.")
+        path.hasPrefix("/Library/") ? t("Moved to the Trash, with your password or Touch ID.") : t("Moved to the Trash: you can put it back until you empty it.")
     }
 
     func services() -> [Item] {
@@ -202,23 +202,23 @@ extension Engine {
             let program = Engine.program(info)
             let state = label.isEmpty ? "" : Shell.run(["launchctl", "print", "\(serviceDomain(path))/\(label)"]).lines
                 .first { $0.trimmingCharacters(in: .whitespaces).hasPrefix("state = ") } ?? ""
-            let status = state.isEmpty ? t("Non chargé") : state.hasSuffix("= running") ? t("En marche") : t("En attente")
+            let status = state.isEmpty ? t("Not loaded") : state.hasSuffix("= running") ? t("Running") : t("Waiting")
             let lost = !program.hasPrefix("/") ? false : !exists(program)
             // Program stored outside the folders of app tools (e.g. a user's script): nothing says that its app is missing
             let own = Engine.livePrograms(info).contains { !$0.hasPrefix("/Library/") && !$0.hasPrefix(library + "/") }
             let found = owner(label, program, apps)
             let (group, risk) = describe(found == .missing && own ? .unknown : found)
             return Item(id: path, group: group, name: label.isEmpty ? shortName(path) : label,
-                        desc: lost ? t("%@. Son programme n'existe plus : il ne sert à rien.", status) : t("%@. Le retirer peut arrêter une fonction de son app.", status),
+                        desc: lost ? t("%@. Its program no longer exists: it does nothing.", status) : t("%@. Removing it may stop a feature of its app.", status),
                         risk: lost ? .safe : risk, targets: [Target(op: .service(path, label))], fate: movedFate(path),
-                        info: program.isEmpty ? [] : [t("Programme lancé : %@", tilde(program))])
+                        info: program.isEmpty ? [] : [t("Program started: %@", tilde(program))])
         }
     }
 
-    static let pluginKinds = ["systemextension": "Extension système", "kext": "Extension du noyau", "bundle": "Module", "plugin": "Module",
-                              "workflow": "Processus Automator", "prefPane": "Panneau de réglages", "qlgenerator": "Aperçu Quick Look",
-                              "mdimporter": "Importateur Spotlight", "saver": "Économiseur d'écran", "component": "Composant audio",
-                              "appex": "Extension d'app", "driver": "Pilote", "xpc": "Service XPC"]
+    static let pluginKinds = ["systemextension": "System extension", "kext": "Kernel extension", "bundle": "Module", "plugin": "Module",
+                              "workflow": "Automator workflow", "prefPane": "Settings pane", "qlgenerator": "Quick Look preview",
+                              "mdimporter": "Spotlight importer", "saver": "Screen saver", "component": "Audio component",
+                              "appex": "App extension", "driver": "Driver", "xpc": "XPC service"]
 
     func plugins() -> [Item] {
         let apps = installed()
@@ -240,8 +240,8 @@ extension Engine {
             }
             items.append(Item(id: path, group: group, name: shortName(path), desc: desc, risk: risk,
                               targets: [Target(op: isSystem ? .systemExtension(path) : .trash(path))],
-                              fate: isSystem ? t("Retirée par macOS, puis redémarrage.") : movedFate(path),
-                              blocked: isSystem && sip ? t("Protégé par macOS (SIP). Retire-la depuis son app.") : ""))
+                              fate: isSystem ? t("Removed by macOS, then restart.") : movedFate(path),
+                              blocked: isSystem && sip ? t("Protected by macOS (SIP). Remove it from its app.") : ""))
         }
         let sizes = diskSizes(items.map(\.id))
         for i in items.indices { items[i].targets[0].kb = sizes[items[i].id] ?? 0 }
@@ -255,10 +255,10 @@ extension Engine {
             let root = "/" + value("location")
             let files = Shell.run(["pkgutil", "--only-files", "--files", id]).lines
             let left = files.filter { exists("\(root)/\($0)") || exists("/\($0)") }.count
-            return Item(id: id, group: left == 0 ? t("Fichiers disparus") : t("Fichiers présents"), name: id,
-                        desc: t("Version %@. %@ fichiers sur %@ encore en place.", value("version"), String(left), String(files.count)),
+            return Item(id: id, group: left == 0 ? t("Files gone") : t("Files present"), name: id,
+                        desc: t("Version %@. %@ files out of %@ still in place.", value("version"), String(left), String(files.count)),
                         risk: left == 0 ? .safe : .check, targets: [Target(op: .admin(["pkgutil", "--forget", id]))],
-                        fate: t("Seule la trace est effacée. Les fichiers installés restent."), info: [t("Installé dans : %@", root)])
+                        fate: t("Only the receipt is erased. Installed files stay."), info: [t("Installed in: %@", root)])
         }
     }
 }

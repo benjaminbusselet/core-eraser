@@ -57,7 +57,7 @@ func security() {
     check("a trapped path does not run", !h.has("TRAP") && out.contains(trap))
     check("each command reports its own success", out.contains("CE_OK_0") && !out.contains("CE_OK_1") && out.contains("CE_OK_2"))
     let mixed = Engine.adminResults(["CE_OK_0", "rm: /a: Operation not permitted", "CE_KO_1", "rm: /b: other", "CE_KO_2", "CE_KO_3"])
-    check("each failure keeps its own error", mixed.done == [0] && mixed.errors == [1: t("Verrouillé par macOS."), 2: "rm: /b: other", 3: ""])
+    check("each failure keeps its own error", mixed.done == [0] && mixed.errors == [1: t("Locked by macOS."), 2: "rm: /b: other", 3: ""])
     check("real failure read with its message", Engine.adminResults(Shell.run(["/bin/sh", "-c", Engine.adminScript([["ls", "/missing-ce"], ["true"]])]).lines).errors[0]?.contains("missing-ce") == true)
     check("folder locked by macOS recognized, ordinary folder not", isLocked("/System") && !isLocked(h.path) && !isLocked("\(h.path)/absent"))
     check("ordinary command outside the list refused", !h.ok(.command(["rm", "-rf", h.path])) && h.has("Library"))
@@ -140,7 +140,7 @@ func apps() {
     func row(blocked: String = "", exclusive: String? = nil) -> Item { Item(id: "x", group: "g", name: "x", desc: "", risk: .safe, targets: [op], blocked: blocked, exclusive: exclusive) }
     check("category checkbox: blocked lines and exclusive choices left out", row().groupTargets == [op] && row(blocked: "ouvert").groupTargets.isEmpty && row(exclusive: "y").groupTargets.isEmpty)
     check("cleaning: caches, histories and cookies apart", clean.allSatisfy { item in
-        ["cache-": "Caches des navigateurs", "history-": "Historiques des navigateurs", "cookies-": "Cookies des navigateurs"].allSatisfy { !item.id.hasPrefix($0.key) || item.group == $0.value }
+        ["cache-": "Browser caches", "history-": "Browser history", "cookies-": "Browser cookies"].allSatisfy { !item.id.hasPrefix($0.key) || item.group == $0.value }
     })
     check("cleaning: cookies, histories and administrator targets never checked", clean.allSatisfy { !$0.on || ($0.risk == .safe && !$0.targets.contains(where: \.needsAdmin)) })
 }
@@ -203,7 +203,7 @@ func software() {
     let h = Home()
     h.file("Caskroom/demo/.metadata/INSTALL_RECEIPT.json", #"{"uninstall_artifacts":[{"app":["Demo.app"]},{"zap":[]}]}"#)
     check("Homebrew: record read", h.engine.casks(root: "\(h.path)/Caskroom").first.map { $0.token == "demo" && $0.apps == ["Demo.app"] } == true)
-    check("trapped host name refused", h.engine.dnsTest("-f/etc/hosts") == t("Nom de site invalide"))
+    check("trapped host name refused", h.engine.dnsTest("-f/etc/hosts") == t("Invalid site name"))
 }
 
 func disk() {
@@ -215,17 +215,17 @@ func disk() {
     }
     let retry = read(["Not Supported", nil, "Verified"]), none = read(["Not Supported", "", nil]), bad = read(["Failing"])
     check("disk: a failed answer is read again", retry.0.good == true && retry.1 == 3)
-    check("disk: three failed answers, not measured", none.0.good == nil && none.0.value == t("Non mesuré") && none.1 == 3)
+    check("disk: three failed answers, not measured", none.0.good == nil && none.0.value == t("Not measured") && none.1 == 3)
     check("disk: failure reported on the first read", bad.0.good == false && bad.1 == 1)
 }
 
 func diskCheck() {
     func verdict(_ status: Int32, _ out: String, _ err: String = "") -> (ok: Bool, message: String) { Engine.diskVerdict(ShellResult(status: status, out: out, err: err)) }
     let ok = "The volume /dev/rdisk3s1 with UUID X appears to be OK\nFile system check exit code is 0"
-    check("disk check: healthy", verdict(0, ok).ok && verdict(0, ok).message == t("Structure du disque : aucune erreur trouvée."))
+    check("disk check: healthy", verdict(0, ok).ok && verdict(0, ok).message == t("Disk structure: no error found."))
     let bad = verdict(1, "The volume /dev/rdisk3s1 with UUID X was found to be corrupt and needs to be repaired")
-    check("disk check: errors found", !bad.ok && bad.message == t("Erreurs trouvées sur le disque. Répare-le avec Utilitaire de disque."))
-    let unclear = t("Vérification du disque non terminée.")
+    check("disk check: errors found", !bad.ok && bad.message == t("Errors found on the disk. Repair it with Disk Utility."))
+    let unclear = t("The disk check did not finish.")
     check("disk check: unclear answer, never healthy", [verdict(0, ""), verdict(1, ok), verdict(1, "", "Error")].allSatisfy { !$0.ok && $0.message == unclear })
 }
 
@@ -254,7 +254,7 @@ func liveServices() {
     h.file("Library/Preferences/com.test.copie-script.plist"); h.file("Library/Preferences/com.test.copie.plist"); h.file("Library/Preferences/com.test.mort.plist")
     let state = h.folder("Library/Application Support/CoreEraserCopie"), dead = h.folder("Library/Application Support/CoreEraserMort")
     for path in [state, dead] { setxattr(path, "com.apple.provenance", "x", 1, 0, 0) }
-    check("services: a user's script is never called a missing app", e.services().first { $0.name == "com.test.copie-script" }?.group == t("Origine inconnue"))
+    check("services: a user's script is never called a missing app", e.services().first { $0.name == "com.test.copie-script" }?.group == t("Unknown origin"))
     let left = Set(e.leftovers().flatMap(\.targets).compactMap(\.path))
     check("leftovers: script and app started at login kept", exists(app) && !left.contains { $0.contains("com.test.copie") })
     check("leftovers: folder of an app started at login kept", !left.contains(state) && left.contains(dead))
@@ -318,14 +318,14 @@ func texts(_ root: String) {
         let code = try! String(contentsOfFile: "\(root)/app/Sources/\(name)", encoding: .utf8)
         keys += search.matches(in: code, range: NSRange(code.startIndex..., in: code)).map { String(code[Range($0.range(at: 1), in: code)!]) }
     }
-    for key in Set(keys) where english[key] == nil { missing.append(key) }
+    for key in Set(keys) where french[key] == nil { missing.append(key) }
     check("every text has its translation \(missing)", missing.isEmpty)
-    let unused = Set(english.keys).subtracting(keys)
+    let unused = Set(french.keys).subtracting(keys)
     check("no useless translation \(unused)", unused.isEmpty)
     func count(_ text: String) -> Int { text.components(separatedBy: "%@").count }
-    check("same number of values in each language", english.allSatisfy { count($0.key) == count($0.value) })
+    check("same number of values in each language", french.allSatisfy { count($0.key) == count($0.value) })
     appLang = "en"
-    check("English: text and sizes", t("%@ vers %@", "1", "100%@") == "1 to 100%@" && sizeText(1_572_864) == "1.5\u{a0}GB")
+    check("English: text and sizes", t("%@ to %@", "1", "100%@") == "1 to 100%@" && sizeText(1_572_864) == "1.5\u{a0}GB")
     appLang = "fr"
     check("French: sizes", sizeText(1_572_864) == "1,5\u{a0}Go" && sizeText(2048) == "2\u{a0}Mo" && sizeText(1012) == "1\u{a0}Mo" && sizeText(999) == "999\u{a0}Ko")
 }

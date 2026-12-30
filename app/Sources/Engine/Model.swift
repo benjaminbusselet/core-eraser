@@ -38,7 +38,7 @@ struct Target: Identifiable, Hashable {
         }
     }
 
-    /// Exact text shown in "Détails".
+    /// Exact text shown in "Details".
     var label: String {
         switch op {
         case .command(let args), .admin(let args):

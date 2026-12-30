@@ -15,7 +15,7 @@ struct DiskSpace {
 
 /// macOS setting missing from System Settings.
 struct HiddenSetting {
-    let id: String                  // "domain key", shown in Détails
+    let id: String                  // "domain key", shown in Details
     let group: String, name: String, desc: String
     let value: AnyHashable          // value when the setting is enabled
     let relaunch: String            // app to restart
@@ -24,26 +24,26 @@ struct HiddenSetting {
 }
 
 let hiddenSettings: [HiddenSetting] = [
-    .init(id: "com.apple.finder AppleShowAllFiles", group: "Finder", name: "Afficher les fichiers cachés",
-          desc: "Montre les fichiers dont le nom commence par un point.", value: true, relaunch: "Finder"),
-    .init(id: "com.apple.finder _FXShowPosixPathInTitle", group: "Finder", name: "Chemin complet dans le titre",
-          desc: "Affiche l'emplacement du dossier en haut de la fenêtre.", value: true, relaunch: "Finder"),
-    .init(id: "com.apple.finder QuitMenuItem", group: "Finder", name: "Pouvoir quitter le Finder",
-          desc: "Ajoute « Quitter » au menu du Finder.", value: true, relaunch: "Finder"),
-    .init(id: "com.apple.desktopservices DSDontWriteNetworkStores", group: "Finder", name: "Pas de .DS_Store sur le réseau",
-          desc: "Évite de laisser ces fichiers sur les disques partagés.", value: true, relaunch: ""),
-    .init(id: "com.apple.desktopservices DSDontWriteUSBStores", group: "Finder", name: "Pas de .DS_Store sur les clés USB",
-          desc: "Évite de laisser ces fichiers sur les disques externes.", value: true, relaunch: ""),
-    .init(id: "com.apple.dock static-only", group: "Dock", name: "Seulement les apps ouvertes",
-          desc: "Masque les raccourcis des apps fermées.", value: true, relaunch: "Dock"),
-    .init(id: "com.apple.dock showhidden", group: "Dock", name: "Apps masquées en transparence",
-          desc: "Rend plus pâle l'icône des apps masquées.", value: true, relaunch: "Dock"),
-    .init(id: "com.apple.dock autohide-delay", group: "Dock", name: "Dock masqué sans délai",
-          desc: "Il réapparaît tout de suite, s'il est masqué automatiquement.", value: 0, relaunch: "Dock"),
-    .init(id: "com.apple.screencapture disable-shadow", group: "Captures d'écran", name: "Sans ombre autour des fenêtres",
-          desc: "Donne des images plus nettes à découper.", value: true, relaunch: "SystemUIServer"),
-    .init(id: "com.apple.screencapture type", group: "Captures d'écran", name: "Captures en JPEG",
-          desc: "Fichiers plus légers que le PNG d'origine.", value: "jpg", relaunch: "SystemUIServer")
+    .init(id: "com.apple.finder AppleShowAllFiles", group: "Finder", name: "Show hidden files",
+          desc: "Shows files whose name starts with a dot.", value: true, relaunch: "Finder"),
+    .init(id: "com.apple.finder _FXShowPosixPathInTitle", group: "Finder", name: "Full path in the title",
+          desc: "Shows the folder's location at the top of the window.", value: true, relaunch: "Finder"),
+    .init(id: "com.apple.finder QuitMenuItem", group: "Finder", name: "Allow quitting the Finder",
+          desc: "Adds “Quit” to the Finder menu.", value: true, relaunch: "Finder"),
+    .init(id: "com.apple.desktopservices DSDontWriteNetworkStores", group: "Finder", name: "No .DS_Store on network disks",
+          desc: "Avoids leaving these files on shared disks.", value: true, relaunch: ""),
+    .init(id: "com.apple.desktopservices DSDontWriteUSBStores", group: "Finder", name: "No .DS_Store on USB drives",
+          desc: "Avoids leaving these files on external disks.", value: true, relaunch: ""),
+    .init(id: "com.apple.dock static-only", group: "Dock", name: "Open apps only",
+          desc: "Hides the shortcuts of closed apps.", value: true, relaunch: "Dock"),
+    .init(id: "com.apple.dock showhidden", group: "Dock", name: "Dim hidden apps",
+          desc: "Makes the icon of hidden apps paler.", value: true, relaunch: "Dock"),
+    .init(id: "com.apple.dock autohide-delay", group: "Dock", name: "No delay for a hidden Dock",
+          desc: "It comes back at once, if it hides automatically.", value: 0, relaunch: "Dock"),
+    .init(id: "com.apple.screencapture disable-shadow", group: "Screenshots", name: "No shadow around windows",
+          desc: "Gives images that are easier to crop.", value: true, relaunch: "SystemUIServer"),
+    .init(id: "com.apple.screencapture type", group: "Screenshots", name: "JPEG screenshots",
+          desc: "Lighter files than the original PNG.", value: "jpg", relaunch: "SystemUIServer")
 ]
 
 /// Reads and writes macOS settings; replaceable in tests.
@@ -59,18 +59,18 @@ extension Engine {
     static let lsregister = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 
     func maintenance() -> [Item] {
-        let command = t("Commande lancée. Aucun fichier personnel effacé.")
+        let command = t("Command run. No personal file deleted.")
         func item(_ id: String, _ group: String, _ name: String, _ desc: String, _ risk: Risk, _ ops: [Op], on: Bool = false) -> Item {
             Item(id: id, group: group, name: name, desc: desc, risk: risk, targets: ops.map { Target(op: $0) }, on: on, fate: command)
         }
         return [
-            item("disk", t("Vérifier"), t("Structure du disque"), t("Lecture seule. Le Mac peut ralentir un instant."), .safe,
+            item("disk", t("Check"), t("Disk structure"), t("Read only. The Mac may slow down for a moment."), .safe,
                  [Engine.verifyDisk], on: true),
-            item("open", t("Reconstruire"), t("Menu « Ouvrir avec »"), t("Corrige les apps en double ou disparues du menu."), .safe,
+            item("open", t("Rebuild"), t("“Open With” menu"), t("Fixes duplicate or missing apps in the menu."), .safe,
                  [.command([Engine.lsregister, "-gc", "-r", "-f", "-apps", "system,local,user"])]),
-            item("spotlight", t("Reconstruire"), t("Index Spotlight"), t("Corrige la recherche, incomplète pendant l'opération."), .check,
+            item("spotlight", t("Rebuild"), t("Spotlight index"), t("Fixes search, which is incomplete meanwhile."), .check,
                  [.admin(["mdutil", "-E", "/System/Volumes/Data"])]),
-            item("dns", t("Réseau"), t("Cache DNS"), t("À vider quand un site ne s'ouvre plus."), .safe,
+            item("dns", t("Network"), t("DNS cache"), t("Flush it when a site no longer opens."), .safe,
                  [.admin(["dscacheutil", "-flushcache"]), .admin(["killall", "-HUP", "mDNSResponder"])])
         ]
     }
@@ -97,11 +97,11 @@ extension Engine {
             let smart = read() ?? ""
             if !["", "Not Supported"].contains(smart) {
                 let good = smart == "Verified"
-                return Reading(name: t("Disque"), value: good ? t("Bon état") : t("À surveiller"), good: good)
+                return Reading(name: t("Disk"), value: good ? t("Good") : t("Needs attention"), good: good)
             }
             if attempt < 3 { Thread.sleep(forTimeInterval: pause) }
         }
-        return Reading(name: t("Disque"), value: t("Non mesuré"), good: nil)
+        return Reading(name: t("Disk"), value: t("Not measured"), good: nil)
     }
 
     /// Checks the disk structure, read-only.
@@ -110,9 +110,9 @@ extension Engine {
     /// Conclusion of this check: healthy only if macOS says so.
     static func diskVerdict(_ result: ShellResult) -> (ok: Bool, message: String) {
         let text = result.out + result.err
-        if text.contains("corrupt") || text.contains("needs to be repaired") { return (false, t("Erreurs trouvées sur le disque. Répare-le avec Utilitaire de disque.")) }
-        if result.ok, text.contains("appears to be OK") { return (true, t("Structure du disque : aucune erreur trouvée.")) }
-        return (false, t("Vérification du disque non terminée."))
+        if text.contains("corrupt") || text.contains("needs to be repaired") { return (false, t("Errors found on the disk. Repair it with Disk Utility.")) }
+        if result.ok, text.contains("appears to be OK") { return (true, t("Disk structure: no error found.")) }
+        return (false, t("The disk check did not finish."))
     }
 
     func diskReading() -> Reading {
@@ -122,19 +122,19 @@ extension Engine {
     func health() -> [Reading] {
         func says(_ args: [String], _ text: String) -> Bool { Shell.run(args).out.contains(text) }
         let pressure = Shell.run(["sysctl", "-n", "kern.memorystatus_vm_pressure_level"]).out.trimmingCharacters(in: .whitespacesAndNewlines)
-        func onOff(_ on: Bool) -> String { on ? t("Actif") : t("Désactivé") }
+        func onOff(_ on: Bool) -> String { on ? t("On") : t("Off") }
         let vault = says(["fdesetup", "status"], "FileVault is On"), sip = says(["csrutil", "status"], "enabled")
         let gate = says(["spctl", "--status"], "enabled")
         let wall = !says(["/usr/libexec/ApplicationFirewall/socketfilterfw", "--getglobalstate"], "State = 0")
         let access = hasFullDiskAccess()
         return [
             diskReading(),
-            Reading(name: t("Mémoire"), value: pressure == "1" ? t("Normale") : t("Chargée"), good: pressure == "1"),
-            Reading(name: t("Chiffrement FileVault"), value: onOff(vault), good: vault),
-            Reading(name: t("Protection du système"), value: onOff(sip), good: sip),
-            Reading(name: t("Contrôle des apps"), value: onOff(gate), good: gate),
-            Reading(name: t("Coupe-feu"), value: onOff(wall), good: wall),
-            Reading(name: t("Accès complet au disque"), value: access ? t("Accordé") : t("Manquant"), good: access)
+            Reading(name: t("Memory"), value: pressure == "1" ? t("Normal") : t("Under pressure"), good: pressure == "1"),
+            Reading(name: t("FileVault encryption"), value: onOff(vault), good: vault),
+            Reading(name: t("System protection"), value: onOff(sip), good: sip),
+            Reading(name: t("App checks"), value: onOff(gate), good: gate),
+            Reading(name: t("Firewall"), value: onOff(wall), good: wall),
+            Reading(name: t("Full Disk Access"), value: access ? t("Granted") : t("Missing"), good: access)
         ]
     }
 
@@ -154,23 +154,23 @@ extension Engine {
             .map { $0.components(separatedBy: "Enable")[0].trimmingCharacters(in: .whitespaces) }
         let hosts = ((try? String(contentsOfFile: "/etc/hosts", encoding: .utf8)) ?? "").components(separatedBy: "\n")
             .filter { !$0.hasPrefix("#") && !$0.trimmingCharacters(in: .whitespaces).isEmpty && !$0.contains("localhost") && !$0.contains("broadcasthost") }
-        func part(_ title: String, _ list: [String]) -> String { "\(title) " + (list.isEmpty ? t("aucun") : list.joined(separator: ", ")) }
-        return [part(t("Serveurs DNS :"), dns), part(t("Proxys actifs :"), proxies), part(t("Ajouts dans /etc/hosts :"), hosts)].joined(separator: "\n")
+        func part(_ title: String, _ list: [String]) -> String { "\(title) " + (list.isEmpty ? t("none") : list.joined(separator: ", ")) }
+        return [part(t("DNS servers:"), dns), part(t("Active proxies:"), proxies), part(t("Added to /etc/hosts:"), hosts)].joined(separator: "\n")
     }
 
     func dnsTest(_ site: String) -> String {
-        guard site.range(of: "^[A-Za-z0-9][A-Za-z0-9.-]*$", options: .regularExpression) != nil else { return t("Nom de site invalide") }
+        guard site.range(of: "^[A-Za-z0-9][A-Za-z0-9.-]*$", options: .regularExpression) != nil else { return t("Invalid site name") }
         let lines = Shell.run(["dig", "+noall", "+answer", "+stats", site]).lines
         let time = lines.first { $0.contains("Query time:") }?.components(separatedBy: "time: ").last ?? "?"
         let address = lines.last { !$0.hasPrefix(";") }?.split(whereSeparator: \.isWhitespace).last.map(String.init)
-        return address.map { "\(site) : \($0), \(time.replacingOccurrences(of: "msec", with: "ms"))" } ?? t("Aucune réponse")
+        return address.map { "\(site) : \($0), \(time.replacingOccurrences(of: "msec", with: "ms"))" } ?? t("No answer")
     }
 
     func speedTest() -> String {
         let result = Shell.run(["networkQuality", "-c"])
         guard let json = (try? JSONSerialization.jsonObject(with: Data(result.out.utf8))) as? [String: Any],
-              let down = json["dl_throughput"] as? Double, let up = json["ul_throughput"] as? Double else { return t("Échec") }
-        return t("%@ Mbit/s reçus, %@ envoyés", String(Int(down / 1_000_000)), String(Int(up / 1_000_000)))
+              let down = json["dl_throughput"] as? Double, let up = json["ul_throughput"] as? Double else { return t("Failed") }
+        return t("%@ Mbit/s down, %@ up", String(Int(down / 1_000_000)), String(Int(up / 1_000_000)))
     }
 
     // MARK: hidden settings
@@ -191,7 +191,7 @@ extension Engine {
     func settingItems() -> [Item] {
         hiddenSettings.map { s in
             Item(id: s.id, group: t(s.group), name: t(s.name), desc: t(s.desc), risk: .safe, targets: [Target(op: .setting(s.id, true))],
-                 on: isOn(s), fate: t("Réglage de macOS modifié. Aucun fichier effacé."))
+                 on: isOn(s), fate: t("macOS setting changed. No file deleted."))
         }
     }
 
@@ -301,7 +301,7 @@ extension Engine {
         try? noteStartup()
         for (file, program) in added {
             let name = plist(file)["Label"] as? String ?? shortName(file)
-            alert(t("%@ pourra se lancer tout seul. Programme : %@. Fichier : %@.", name, program.isEmpty ? "?" : tilde(program), tilde(file)), t("Voir les services"), link: "services")
+            alert(t("%@ will be able to start on its own. Program: %@. File: %@.", name, program.isEmpty ? "?" : tilde(program), tilde(file)), t("Show services"), link: "services")
         }
     }
 
@@ -309,7 +309,7 @@ extension Engine {
     private func alert(_ text: String, _ button: String, link: String) {
         var answer: CFOptionFlags = 0
         CFUserNotificationDisplayAlert(0, kCFUserNotificationNoteAlertLevel, nil, nil, nil, "Core-Eraser" as CFString, text as CFString,
-                                       button as CFString, t("Plus tard") as CFString, nil, &answer)
+                                       button as CFString, t("Later") as CFString, nil, &answer)
         if answer & 3 == kCFUserNotificationDefaultResponse { Shell.run(["open", "-a", Bundle.main.bundlePath, "core-eraser://\(link)"]) }
     }
 
@@ -339,8 +339,8 @@ extension Engine {
     func trashCheck() {
         for (app, files) in recentlyTrashed() {
             let size = sizeText(diskSizes(files).values.reduce(0, +))
-            let text = t("%@ est dans la Corbeille. %@ fichiers liés restent sur le disque (%@).", shortName(app), String(files.count), size)
-            alert(text, t("Ouvrir Core-Eraser"), link: "home")
+            let text = t("%@ is in the Trash. %@ related files are still on the disk (%@).", shortName(app), String(files.count), size)
+            alert(text, t("Open Core-Eraser"), link: "home")
         }
     }
 }

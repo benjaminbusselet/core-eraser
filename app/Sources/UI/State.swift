@@ -6,13 +6,13 @@ enum Page: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .home: return t("Accueil")
-        case .cleaning: return t("Nettoyage")
+        case .home: return t("Home")
+        case .cleaning: return t("Cleanup")
         case .maintenance: return t("Maintenance")
         case .apps: return t("Applications")
-        case .startup: return t("Démarrage et extensions")
-        case .hidden: return t("Réglages cachés")
-        case .network: return t("Réseau")
+        case .startup: return t("Startup and extensions")
+        case .hidden: return t("Hidden settings")
+        case .network: return t("Network")
         }
     }
     var icon: String {
@@ -43,47 +43,47 @@ enum ListKind: String {
 
     var tab: String {
         switch self {
-        case .uninstall: return t("Désinstaller")
-        case .leftovers: return t("Restes")
-        case .updates: return t("Mises à jour")
-        case .intel: return t("Partie Intel")
+        case .uninstall: return t("Uninstall")
+        case .leftovers: return t("Leftovers")
+        case .updates: return t("Updates")
+        case .intel: return t("Intel part")
         case .services: return t("Services")
         case .plugins: return t("Plug-ins")
-        case .receipts: return t("Traces .pkg")
+        case .receipts: return t(".pkg receipts")
         default: return ""
         }
     }
     var action: String {
         switch self {
-        case .cleaning: return t("Nettoyer")
-        case .maintenance: return t("Exécuter")
-        case .uninstall: return t("Mettre à la Corbeille")
-        case .updates: return t("Mettre à jour")
-        case .intel: return t("Retirer la partie Intel")
-        case .leftovers, .services, .plugins: return t("Retirer")
-        case .receipts: return t("Effacer la trace")
-        case .hidden: return t("Appliquer")
+        case .cleaning: return t("Clean")
+        case .maintenance: return t("Run now")
+        case .uninstall: return t("Move to Trash")
+        case .updates: return t("Update")
+        case .intel: return t("Remove the Intel part")
+        case .leftovers, .services, .plugins: return t("Remove")
+        case .receipts: return t("Forget the receipt")
+        case .hidden: return t("Apply")
         }
     }
     var intro: String {
         switch self {
-        case .cleaning: return t("Historique et cookies ne sont jamais cochés au départ.")
-        case .maintenance: return t("À lancer quand quelque chose fonctionne mal. Aucun fichier personnel n'est touché.")
-        case .uninstall: return t("Choisis une app. Elle part à la Corbeille avec les fichiers cochés.")
-        case .leftovers: return t("Fichiers et accès d'apps qui ne semblent plus installées. Ouvre Détails avant de cocher.")
-        case .updates: return t("Apps et paquets Homebrew réunis. Les autres apps se mettent à jour elles-mêmes.")
-        case .intel: return t("Pour gagner de la place sur un Mac à puce Apple. Chaque mise à jour remet la version complète.")
-        case .services: return t("Programmes lancés tout seuls à l'ouverture de ta session.")
-        case .plugins: return t("Modules ajoutés au système par des apps.")
-        case .receipts: return t("macOS garde une trace de chaque installateur. L'effacer ne libère pas de place.")
-        case .hidden: return t("Options absentes des Réglages Système. Coché veut dire activé.")
+        case .cleaning: return t("History and cookies are never checked at first.")
+        case .maintenance: return t("Run these when something misbehaves. No personal file is touched.")
+        case .uninstall: return t("Choose an app. It goes to the Trash with the checked files.")
+        case .leftovers: return t("Files and permissions of apps that no longer seem installed. Open Details before checking.")
+        case .updates: return t("Homebrew apps and packages together. Other apps update themselves.")
+        case .intel: return t("Saves space on a Mac with Apple silicon. Each update brings back the full version.")
+        case .services: return t("Programs that start on their own when you log in.")
+        case .plugins: return t("Modules added to the system by apps.")
+        case .receipts: return t("macOS keeps a receipt for each installer. Erasing it frees no space.")
+        case .hidden: return t("Options missing from System Settings. Checked means on.")
         }
     }
     var empty: String {
         switch self {
-        case .updates: return t("Tout est à jour.")
-        case .uninstall: return t("Choisis une app dans la liste.")
-        default: return t("Rien à signaler ici.")
+        case .updates: return t("Everything is up to date.")
+        case .uninstall: return t("Choose an app in the list.")
+        default: return t("Nothing to report here.")
         }
     }
 }
@@ -92,9 +92,9 @@ enum SortOrder: String, CaseIterable {
     case size, name, risk
     var label: String {
         switch self {
-        case .size: return t("Taille")
-        case .name: return t("Nom")
-        case .risk: return t("Risque")
+        case .size: return t("Size")
+        case .name: return t("Name")
+        case .risk: return t("Risk")
         }
     }
 }
@@ -115,7 +115,7 @@ final class ListModel: ObservableObject {
     @Published var outcomes: [Outcome] = []
     @Published var summary = ""
     @Published var warning = ""
-    @Published var apps: [AppInfo] = []     // Désinstaller screen
+    @Published var apps: [AppInfo] = []     // Uninstall screen
     @Published var app: AppInfo?
     private var original = Set<Op>()        // hidden settings already enabled
     private var scanNumber = 0
@@ -220,10 +220,10 @@ final class ListModel: ObservableObject {
         guard !targets.isEmpty else { return }
         loading = true; summary = ""; outcomes = []
         if kind == .uninstall, let app, targets.contains(where: { $0.op == .trash(app.path) }), !simulated {
-            step = t("Fermeture de %@", app.name)
+            step = t("Quitting %@", app.name)
             guard await Task.detached(operation: { engine.quit(app.path) }).value else {
                 step = ""; loading = false
-                summary = t("%@ est encore ouverte : rien n'a été fait.", app.name)
+                summary = t("%@ is still open: nothing was done.", app.name)
                 return
             }
         }
@@ -253,12 +253,12 @@ final class ListModel: ObservableObject {
         let done = results.filter(\.ok), failed = results.count - done.count
         let kb = done.reduce(0) { $0 + $1.target.kb }
         var text: String
-        if simulated { text = kb > 0 ? t("Simulation : %@ seraient libérés. Rien n'a été modifié.", sizeText(kb)) : t("Simulation terminée. Rien n'a été modifié.") }
-        else if done.isEmpty { text = t("Rien n'a été fait.") }
-        else if kb > 0, [.uninstall, .leftovers, .services, .plugins].contains(kind) { text = t("%@ mis à la Corbeille.", sizeText(kb)) }
-        else if kb > 0 { text = t("%@ traités.", sizeText(kb)) }
-        else { text = t("Terminé.") }
-        if failed > 0 { text += " " + t("Échecs : %@. Ouvre le détail.", String(failed)) }
+        if simulated { text = kb > 0 ? t("Simulation: %@ would be freed. Nothing was changed.", sizeText(kb)) : t("Simulation finished. Nothing was changed.") }
+        else if done.isEmpty { text = t("Nothing was done.") }
+        else if kb > 0, [.uninstall, .leftovers, .services, .plugins].contains(kind) { text = t("%@ moved to the Trash.", sizeText(kb)) }
+        else if kb > 0 { text = t("%@ processed.", sizeText(kb)) }
+        else { text = t("Done.") }
+        if failed > 0 { text += " " + t("Failures: %@. Open the details.", String(failed)) }
         return text
     }
 }

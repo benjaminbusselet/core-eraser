@@ -86,26 +86,26 @@ final class Engine: @unchecked Sendable {
 
     /// Reason for the refusal, or nil if direct deletion is allowed.
     func refusal(erasing path: String, contentsOnly: Bool) -> String? {
-        guard Engine.isClean(path) else { return t("Chemin refusé") }
-        if holdsProtected(path) { return t("Élément protégé") }
+        guard Engine.isClean(path) else { return t("Path refused") }
+        if holdsProtected(path) { return t("Protected item") }
         if contentsOnly {
             let parts = path.components(separatedBy: "/")
             let isCache = path.hasPrefix("\(library)/Containers/") && path.hasSuffix("/Data/Library/Caches")
                 && parts.count == library.components(separatedBy: "/").count + 5
-            return isCache ? nil : t("Chemin refusé")
+            return isCache ? nil : t("Path refused")
         }
         let roots = ["Caches", "Logs", "Developer/Xcode/DerivedData"].map { "\(library)/\($0)/" }
         if roots.contains(where: { path.hasPrefix($0) }) { return nil }
         if path.hasPrefix(home + "/"), path.hasSuffix("/.DS_Store") { return nil }
-        return t("Chemin refusé")
+        return t("Path refused")
     }
 
     func refusal(trashing path: String) -> String? {
-        guard Engine.isClean(path) else { return t("Chemin refusé") }
-        guard path.hasPrefix(home + "/") || path.hasPrefix("/Applications/") || path.hasPrefix("/Library/") else { return t("Chemin refusé") }
-        if ["\(home)/Library", "\(home)/Documents", "\(home)/Desktop", trash].contains(path) { return t("Chemin refusé") }
-        if holdsProtected(path) { return t("Élément protégé") }
-        return exists(path) ? nil : t("Introuvable")
+        guard Engine.isClean(path) else { return t("Path refused") }
+        guard path.hasPrefix(home + "/") || path.hasPrefix("/Applications/") || path.hasPrefix("/Library/") else { return t("Path refused") }
+        if ["\(home)/Library", "\(home)/Documents", "\(home)/Desktop", trash].contains(path) { return t("Path refused") }
+        if holdsProtected(path) { return t("Protected item") }
+        return exists(path) ? nil : t("Not found")
     }
 
     static let archivedLog = #"^/private/var/log/.+\.(gz|bz2|[0-9])$"#
@@ -160,7 +160,7 @@ final class Engine: @unchecked Sendable {
         for line in lines {
             if line.hasPrefix("CE_OK_"), let index = Int(line.dropFirst(6)) { done.insert(index); text = [] }
             else if line.hasPrefix("CE_KO_"), let index = Int(line.dropFirst(6)) {
-                errors[index] = text.contains { $0.hasSuffix("Operation not permitted") } ? t("Verrouillé par macOS.") : text.joined(separator: "\n")
+                errors[index] = text.contains { $0.hasSuffix("Operation not permitted") } ? t("Locked by macOS.") : text.joined(separator: "\n")
                 text = []
             } else { text.append(line) }
         }
@@ -172,7 +172,7 @@ final class Engine: @unchecked Sendable {
         let script = Engine.adminScript(commands).replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
         let result = Shell.run(["osascript", "-e", "do shell script \"\(script)\" with administrator privileges without altering line endings"])
         guard result.ok else {
-            return ([], [:], result.err.contains("-128") ? t("Droits administrateur refusés") : result.problem)
+            return ([], [:], result.err.contains("-128") ? t("Administrator rights denied") : result.problem)
         }
         let (done, errors) = Engine.adminResults(result.lines)
         return (done, errors, "")
@@ -198,7 +198,7 @@ final class Engine: @unchecked Sendable {
             results.append(Outcome(target: target, ok: problem == nil, message: problem ?? note))
         }
         func later(_ target: Target, _ commands: [[String]], gone path: String? = nil) {
-            if commands.allSatisfy(adminAllowed) { pending.append((target, commands, path)) } else { finish(target, t("Commande refusée")) }
+            if commands.allSatisfy(adminAllowed) { pending.append((target, commands, path)) } else { finish(target, t("Command refused")) }
         }
         func toTrash(_ target: Target, _ path: String, before: [[String]] = []) {
             if let no = refusal(trashing: path) { return finish(target, no) }
@@ -219,7 +219,7 @@ final class Engine: @unchecked Sendable {
                     taken.insert(place)
                     later(target, [["mv", path, place]], gone: path)
                 } else {
-                    finish(target, t("Refusé par macOS. Vérifie l'accès complet au disque."))
+                    finish(target, t("Refused by macOS. Check Full Disk Access."))
                 }
             }
         }
@@ -229,7 +229,7 @@ final class Engine: @unchecked Sendable {
             switch target.op {
             case .trash(let path): toTrash(target, path)
             case .zshHistory(let path):
-                guard path == "\(home)/.zsh_history" else { finish(target, t("Chemin refusé")); continue }
+                guard path == "\(home)/.zsh_history" else { finish(target, t("Path refused")); continue }
                 toTrash(target, path)
                 if !dryRun, !exists(path) {
                     FileManager.default.createFile(atPath: path, contents: Data(), attributes: [.posixPermissions: 0o600])
@@ -245,14 +245,14 @@ final class Engine: @unchecked Sendable {
                 }
                 finish(target, problem)
             case .npx(let path):
-                guard Engine.isClean(path), Engine.isDirectChild(path, of: npxFolder()), !holdsProtected(path) else { finish(target, t("Chemin refusé")); continue }
-                if isUsed(path) { finish(target, t("En cours d'utilisation")); continue }
+                guard Engine.isClean(path), Engine.isDirectChild(path, of: npxFolder()), !holdsProtected(path) else { finish(target, t("Path refused")); continue }
+                if isUsed(path) { finish(target, t("In use")); continue }
                 if dryRun { finish(target, nil); continue }
                 do { try FileManager.default.removeItem(atPath: path); finish(target, nil) } catch { finish(target, error.localizedDescription) }
             case .adminErase(let path): later(target, [["rm", "-rf", path]], gone: path)
             case .service(let path, let label):
                 let mine = path.hasPrefix(library + "/LaunchAgents/")
-                guard mine || path.hasPrefix("/Library/LaunchAgents/") || path.hasPrefix("/Library/LaunchDaemons/") else { finish(target, t("Chemin refusé")); continue }
+                guard mine || path.hasPrefix("/Library/LaunchAgents/") || path.hasPrefix("/Library/LaunchDaemons/") else { finish(target, t("Path refused")); continue }
                 if let no = refusal(trashing: path) { finish(target, no); continue }
                 let stop = label.isEmpty ? [] : [["launchctl", "bootout", "\(serviceDomain(path))/\(label)"]]
                 if mine {
@@ -261,21 +261,21 @@ final class Engine: @unchecked Sendable {
                 } else { toTrash(target, path, before: stop) }
             case .systemExtension(let path):
                 if Shell.run(["csrutil", "status"]).out.contains("enabled") {
-                    finish(target, t("Protégé par macOS (SIP). Retire-la depuis son app.")); continue
+                    finish(target, t("Protected by macOS (SIP). Remove it from its app.")); continue
                 }
                 later(target, [["systemextensionsctl", "uninstall", teamID(path) ?? "-", bundleID(path)]])
             case .firefoxHistory(let path): finish(target, dryRun ? nil : clearFirefoxHistory(path))
             case .thin(let path):
                 if dryRun { finish(target, nil) } else { let r = thin(path); finish(target, r.problem, r.note) }
             case .setting(let id, let on):
-                guard let setting = hiddenSettings.first(where: { $0.id == id }) else { finish(target, t("Introuvable")); continue }
+                guard let setting = hiddenSettings.first(where: { $0.id == id }) else { finish(target, t("Not found")); continue }
                 if !dryRun { apply(setting, on: on); relaunch.insert(setting.relaunch) }
                 finish(target, nil)
             case .access(let client):
                 if let no = refusal(clearing: client) { finish(target, no); continue }
                 finish(target, dryRun ? nil : clearAccess(of: client))
             case .command(let args):
-                guard commandAllowed(args) else { finish(target, t("Commande refusée")); continue }
+                guard commandAllowed(args) else { finish(target, t("Command refused")); continue }
                 if dryRun { finish(target, nil); continue }
                 let result = Shell.run(args)
                 if target.op == Engine.verifyDisk {
@@ -288,8 +288,8 @@ final class Engine: @unchecked Sendable {
         }
 
         if !pending.isEmpty {
-            if dryRun { pending.forEach { finish($0.target, nil, t("Avec droits administrateur")) } } else {
-                progress(t("Attente du mot de passe ou de Touch ID"))
+            if dryRun { pending.forEach { finish($0.target, nil, t("With administrator rights")) } } else {
+                progress(t("Waiting for your password or Touch ID"))
                 let commands = pending.flatMap(\.commands)
                 let answer = runAdmin(commands)
                 var index = 0
@@ -298,7 +298,7 @@ final class Engine: @unchecked Sendable {
                     index = range.upperBound
                     let ok = range.allSatisfy(answer.done.contains) && !(item.check.map(exists) ?? false)
                     let problem = ([answer.message] + range.compactMap { answer.errors[$0] }).first { !$0.isEmpty }
-                    finish(item.target, ok ? nil : problem ?? t("Échec"))
+                    finish(item.target, ok ? nil : problem ?? t("Failed"))
                 }
             }
         }

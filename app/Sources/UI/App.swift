@@ -47,7 +47,7 @@ struct ContentView: View {
         } detail: {
             VStack(spacing: 0) {
                 if state.dryRun {
-                    Label(t("Simulation active : rien ne sera modifié sur ton Mac."), systemImage: "eye.trianglebadge.exclamationmark")
+                    Label(t("Simulation on: nothing will change on your Mac."), systemImage: "eye.trianglebadge.exclamationmark")
                         .font(.headline).padding(10).frame(maxWidth: .infinity, alignment: .leading).background(.orange.opacity(0.18))
                 }
                 if !state.fullAccess { AccessBanner() }
@@ -64,7 +64,7 @@ struct ContentView: View {
             .navigationTitle(state.page.title)
         }
         .toolbar {
-            Toggle(t("Simulation"), isOn: $state.dryRun).toggleStyle(.checkbox).padding(.horizontal, 8).help(t("Montre ce qui serait fait, sans rien modifier."))
+            Toggle(t("Simulation"), isOn: $state.dryRun).toggleStyle(.checkbox).padding(.horizontal, 8).help(t("Shows what would be done, without changing anything."))
         }
         // Checks again when coming back from System Settings
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in state.refresh() }
@@ -73,7 +73,7 @@ struct ContentView: View {
 
 struct SettingsButton: View {
     var body: some View {
-        let label = Label(t("Réglages"), systemImage: "gearshape")
+        let label = Label(t("Settings"), systemImage: "gearshape")
         if #available(macOS 14, *) {
             SettingsLink { label }.buttonStyle(.plain)
         } else {
@@ -85,9 +85,9 @@ struct SettingsButton: View {
 struct AccessBanner: View {
     var body: some View {
         HStack {
-            Label(t("L'accès complet au disque manque : la Corbeille et certaines données d'apps restent invisibles."), systemImage: "exclamationmark.triangle.fill")
+            Label(t("Full Disk Access is missing: the Trash and some app data stay hidden."), systemImage: "exclamationmark.triangle.fill")
             Spacer()
-            Button(t("Ouvrir les réglages")) {
+            Button(t("Open settings")) {
                 if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") { NSWorkspace.shared.open(url) }
             }
         }
@@ -127,29 +127,29 @@ struct HomeContent: View {
                 VStack(alignment: .leading, spacing: 12) {
                     if cleaning.scanned {
                         Text(sizeText(safeKB)).font(.system(size: 46, weight: .bold)).monospacedDigit()
-                        Text(t("peuvent être libérés sans danger")).font(.title3)
+                        Text(t("can be freed safely")).font(.title3)
                     } else {
-                        Text(t("Analyse en cours…")).font(.system(size: 34, weight: .bold))
-                        Text(t("Rien n'est modifié pendant l'analyse.")).font(.title3)
+                        Text(t("Scanning…")).font(.system(size: 34, weight: .bold))
+                        Text(t("Nothing changes during the scan.")).font(.title3)
                     }
                     DiskBar(disk: state.disk, reclaim: safeKB)
                     HStack {
-                        Button(t("Voir et nettoyer")) { state.go(.cleaning) }.buttonStyle(.borderedProminent)
-                        Button(t("Analyser de nouveau")) { Task { await scan() } }.disabled(busy)
+                        Button(t("Review and clean")) { state.go(.cleaning) }.buttonStyle(.borderedProminent)
+                        Button(t("Scan again")) { Task { await scan() } }.disabled(busy)
                         if busy { ProgressView().controlSize(.small) }
                     }
                     .controlSize(.large)
                 }
                 HStack(alignment: .top, spacing: 36) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(t("À faire en premier")).font(.title3.bold()).padding(.bottom, 6)
-                        row(t("Vider les caches"), cleaning, cleaning.items.filter { $0.risk == .safe && $0.blocked.isEmpty }.count, .cleaning, nil)
-                        row(t("Regarder les restes d'apps supprimées"), leftovers, leftovers.items.count, .apps, .leftovers)
-                        row(t("Installer les mises à jour"), updates, updates.items.count, .apps, .updates)
+                        Text(t("Do first")).font(.title3.bold()).padding(.bottom, 6)
+                        row(t("Empty the caches"), cleaning, cleaning.items.filter { $0.risk == .safe && $0.blocked.isEmpty }.count, .cleaning, nil)
+                        row(t("Review leftovers of deleted apps"), leftovers, leftovers.items.count, .apps, .leftovers)
+                        row(t("Install updates"), updates, updates.items.count, .apps, .updates)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(t("État du Mac")).font(.title3.bold()).padding(.bottom, 6)
+                        Text(t("Mac status")).font(.title3.bold()).padding(.bottom, 6)
                         if state.health.isEmpty { ProgressView().controlSize(.small).padding(.vertical, 10) }
                         ForEach(state.health) { reading in
                             HStack {
@@ -185,10 +185,10 @@ struct HomeContent: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(.headline)
-                Text(!model.scanned ? t("Analyse en cours…") : count == 0 ? t("Rien à faire") : t("Éléments : %@", String(count))).foregroundStyle(.secondary)
+                Text(!model.scanned ? t("Scanning…") : count == 0 ? t("Nothing to do") : t("Items: %@", String(count))).foregroundStyle(.secondary)
             }
             Spacer()
-            Button(t("Ouvrir")) { state.go(page, tab) }.accessibilityLabel(t("Ouvrir") + " : " + name)
+            Button(t("Open")) { state.go(page, tab) }.accessibilityLabel(t("Open") + " : " + name)
         }
         .padding(.vertical, 9)
         Divider()
@@ -212,9 +212,9 @@ struct DiskBar: View {
             }
             .frame(height: 30)
             HStack(spacing: 22) {
-                Text(t("Utilisé : %@", sizeText(disk.used)))
-                Label(t("À libérer"), systemImage: "square.fill").foregroundStyle(Color.accentColor)
-                Text(t("Libre : %@ sur %@", sizeText(disk.free), sizeText(disk.total)))
+                Text(t("Used: %@", sizeText(disk.used)))
+                Label(t("Can be freed"), systemImage: "square.fill").foregroundStyle(Color.accentColor)
+                Text(t("Free: %@ of %@", sizeText(disk.free), sizeText(disk.total)))
             }
             .foregroundStyle(.secondary)
         }
@@ -230,12 +230,12 @@ struct NetworkView: View {
 
     var body: some View {
         Form {
-            test(0, t("Diagnostic"), t("Serveurs DNS, proxys et ajouts dans /etc/hosts.")) { $0.networkReport() }
+            test(0, t("Diagnostics"), t("DNS servers, proxies and lines added to /etc/hosts.")) { $0.networkReport() }
             Section {
-                TextField(t("Site à tester"), text: $site)
-                row(1, t("Test DNS"), t("Adresse du site et temps pour la trouver.")) { [site] in $0.dnsTest(site) }
+                TextField(t("Site to test"), text: $site)
+                row(1, t("DNS test"), t("The site's address and the time to find it.")) { [site] in $0.dnsTest(site) }
             }
-            test(2, t("Test de débit"), t("Environ 20 secondes. Utilise ta connexion.")) { $0.speedTest() }
+            test(2, t("Speed test"), t("About 20 seconds. Uses your connection.")) { $0.speedTest() }
         }
         .formStyle(.grouped)
     }
@@ -249,12 +249,12 @@ struct NetworkView: View {
             VStack(alignment: .leading, spacing: 2) { Text(name).font(.headline); Text(desc).foregroundStyle(.secondary) }
             Spacer()
             if running == id { ProgressView().controlSize(.small) }
-            Button(t("Lancer")) {
+            Button(t("Run")) {
                 running = id
                 let engine = state.engine
                 Task { results[id] = await Task.detached { work(engine) }.value; running = nil }
             }
-            .disabled(running != nil).accessibilityLabel(t("Lancer") + " : " + name)
+            .disabled(running != nil).accessibilityLabel(t("Run") + " : " + name)
         }
         if let text = results[id] { Text(text).textSelection(.enabled) }
     }
@@ -265,27 +265,27 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            Picker(t("Langue"), selection: Binding(get: { state.lang }, set: { state.setLang($0) })) {
+            Picker(t("Language"), selection: Binding(get: { state.lang }, set: { state.setLang($0) })) {
                 Text("Français").tag("fr")
                 Text("English").tag("en")
             }
             Toggle(isOn: state.watching(.trash)) {
-                Text(t("Surveiller la Corbeille"))
-                Text(t("Signale les fichiers laissés par une app que tu jettes.")).foregroundStyle(.secondary)
+                Text(t("Watch the Trash"))
+                Text(t("Reports files left by an app you throw away.")).foregroundStyle(.secondary)
             }
             Toggle(isOn: state.watching(.startup)) {
-                Text(t("Surveiller le démarrage"))
-                Text(t("Alerte quand un programme s'ajoute pour se lancer tout seul.")).foregroundStyle(.secondary)
+                Text(t("Watch startup"))
+                Text(t("Alerts when a program is added to start on its own.")).foregroundStyle(.secondary)
             }
-            Section(t("Éléments protégés : jamais signalés, jamais supprimés")) {
+            Section(t("Protected items: never reported, never deleted")) {
                 ForEach(state.protected, id: \.self) { path in
                     HStack {
                         Text(tilde(path)).lineLimit(1).truncationMode(.middle).help(path)
                         Spacer()
-                        Button(t("Retirer")) { state.unprotect(path) }.accessibilityLabel(t("Retirer") + " : " + tilde(path))
+                        Button(t("Remove")) { state.unprotect(path) }.accessibilityLabel(t("Remove") + " : " + tilde(path))
                     }
                 }
-                Button(t("Ajouter…")) { add() }
+                Button(t("Add…")) { add() }
             }
         }
         .formStyle(.grouped).frame(width: 560, height: 480)

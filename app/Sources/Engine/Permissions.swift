@@ -21,9 +21,9 @@ extension Engine {
 
     /// Reason for the refusal, or nil: only a missing app, given by its identifier.
     func refusal(clearing client: String) -> String? {
-        if client == appID { return t("Élément protégé") }
+        if client == appID { return t("Protected item") }
         guard client.range(of: "^[A-Za-z0-9][A-Za-z0-9._-]*$", options: .regularExpression) != nil, !client.hasPrefix("com.apple."),
-              locate(client) == nil else { return t("Commande refusée") }
+              locate(client) == nil else { return t("Command refused") }
         return nil
     }
 
@@ -37,10 +37,10 @@ extension Engine {
                 result = accessTool(["/usr/bin/tccutil", "reset", "All", client])
             }
         }
-        guard result.ok else { return result.problem.isEmpty ? t("Échec") : result.problem }
+        guard result.ok else { return result.problem.isEmpty ? t("Failed") : result.problem }
         // macOS writes the list with a slight delay
         for _ in 0..<10 where accessClients().contains(client) { usleep(200_000) }
-        return accessClients().contains(client) ? t("macOS garde cet accès.") : nil
+        return accessClients().contains(client) ? t("macOS keeps this access.") : nil
     }
 
     private func withEmptyApp(_ client: String, _ work: () -> Void) {

@@ -5,9 +5,9 @@ import AppKit
 extension Risk {
     var label: String {
         switch self {
-        case .safe: return t("Sans danger")
-        case .check: return t("À vérifier")
-        case .danger: return t("Délicat")
+        case .safe: return t("Safe")
+        case .check: return t("Check first")
+        case .danger: return t("Sensitive")
         }
     }
     var color: Color {
@@ -49,10 +49,10 @@ struct ItemListView: View {
                     .pickerStyle(.segmented).labelsHidden().fixedSize()
                 }
                 Spacer()
-                TextField(t("Rechercher"), text: $model.query).textFieldStyle(.roundedBorder).frame(width: 170)
-                Picker(t("Tri"), selection: $model.sort) { ForEach(SortOrder.allCases, id: \.self) { Text($0.label).tag($0) } }.fixedSize()
+                TextField(t("Search"), text: $model.query).textFieldStyle(.roundedBorder).frame(width: 170)
+                Picker(t("Sort"), selection: $model.sort) { ForEach(SortOrder.allCases, id: \.self) { Text($0.label).tag($0) } }.fixedSize()
                 Button { Task { await model.scan() } } label: { Image(systemName: "arrow.clockwise") }
-                    .disabled(model.loading).help(t("Analyser de nouveau")).accessibilityLabel(t("Analyser de nouveau"))
+                    .disabled(model.loading).help(t("Scan again")).accessibilityLabel(t("Scan again"))
             }
         }
         .padding(.horizontal, 20).padding(.vertical, 14)
@@ -64,7 +64,7 @@ struct ItemListView: View {
             HStack {
                 Image(nsImage: NSWorkspace.shared.icon(forFile: app.path)).resizable().frame(width: 28, height: 28)
                 Text(app.name).lineLimit(1)
-                if app.running { Circle().fill(.green).frame(width: 7, height: 7).help(t("Ouverte")).accessibilityLabel(t("Ouverte")) }
+                if app.running { Circle().fill(.green).frame(width: 7, height: 7).help(t("App is open")).accessibilityLabel(t("App is open")) }
                 Spacer()
                 Text(sizeText(app.kb)).monospacedDigit().foregroundStyle(.secondary)
             }
@@ -89,7 +89,7 @@ struct ItemListView: View {
         .disabled(!model.step.isEmpty)
         .overlay {
             if model.items.isEmpty {
-                if model.loading { ProgressView(t("Analyse en cours…")) } else if model.scanned { Text(model.kind.empty).font(.title3).foregroundStyle(.secondary) }
+                if model.loading { ProgressView(t("Scanning…")) } else if model.scanned { Text(model.kind.empty).font(.title3).foregroundStyle(.secondary) }
             }
         }
     }
@@ -102,13 +102,13 @@ struct ItemListView: View {
         return HStack(spacing: 12) {
             if sources.isEmpty { title } else { Toggle(sources: sources, isOn: \.self) { title }.toggleStyle(.checkbox) }
             Spacer()
-            // Aligned with the size column, left of the Détails buttons
+            // Aligned with the size column, left of the Details buttons
             if kb > 0 { Text(sizeText(kb)).font(.callout.bold()).monospacedDigit().foregroundStyle(.secondary).padding(.trailing, 96) }
         }
         .padding(.top, 18).padding(.bottom, 6)
     }
 
-    /// In Désinstaller, the search applies to apps, not to their files.
+    /// In Uninstall, the search applies to apps, not to their files.
     private var appGroups: [(name: String, items: [Item])] {
         var names: [String] = []
         for item in model.items where !names.contains(item.group) { names.append(item.group) }
@@ -119,20 +119,20 @@ struct ItemListView: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 let count = model.kind == .hidden ? model.chosen.count : model.chosenItems.count
-                let text = model.kind == .hidden ? t("Réglages à changer : %@", String(count)) : t("Éléments cochés : %@", String(count))
+                let text = model.kind == .hidden ? t("Settings to change: %@", String(count)) : t("Items checked: %@", String(count))
                 Text(model.chosenKB > 0 ? "\(text), \(sizeText(model.chosenKB))" : text).font(.headline).monospacedDigit()
                 Text(!model.step.isEmpty ? model.step : hint).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
             if model.loading && !model.items.isEmpty { ProgressView().controlSize(.small) }
             Spacer()
             if model.kind == .hidden {
-                Button(t("Valeurs d'origine")) {
+                Button(t("Original values")) {
                     let engine = state.engine
                     Task { if !engine.dryRun { await Task.detached { engine.restoreSettings() }.value }; await model.scan() }
                 }
-                .disabled(state.dryRun).help(t("Annule tous les changements faits ici par Core-Eraser."))
+                .disabled(state.dryRun).help(t("Undoes every change Core-Eraser made here."))
             } else {
-                Button(t("Cocher le sans danger")) { model.checkSafe() }.disabled(model.items.isEmpty)
+                Button(t("Check the safe ones")) { model.checkSafe() }.disabled(model.items.isEmpty)
             }
             Button(model.kind.action) { asking = true }
                 .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).disabled(model.chosen.isEmpty || model.loading)
@@ -141,11 +141,11 @@ struct ItemListView: View {
     }
 
     private var hint: String {
-        if model.chosen.isEmpty { return t("Rien n'est sélectionné.") }
+        if model.chosen.isEmpty { return t("Nothing selected.") }
         switch model.worst {
-        case .safe: return t("Sélection sans danger.")
-        case .check: return t("La sélection contient un élément à vérifier.")
-        case .danger: return t("La sélection contient un élément délicat.")
+        case .safe: return t("Safe selection.")
+        case .check: return t("The selection has an item to check first.")
+        case .danger: return t("The selection has a sensitive item.")
         }
     }
 }
@@ -167,13 +167,13 @@ struct ItemRow: View {
                 }
                 if item.targets.isEmpty, item.id.hasSuffix(".app") {
                     // Update that only the app can do
-                    Button(t("Ouvrir")) { NSWorkspace.shared.open(URL(fileURLWithPath: item.id)) }.accessibilityLabel(t("Ouvrir") + " : " + item.name)
+                    Button(t("Open")) { NSWorkspace.shared.open(URL(fileURLWithPath: item.id)) }.accessibilityLabel(t("Open") + " : " + item.name)
                 } else {
                     if !narrow { badge }
                     Text(item.kb > 0 ? sizeText(item.kb) : "").monospacedDigit().frame(width: 72, alignment: .trailing)
-                    Button(isOpen ? t("Masquer") : t("Détails")) { if isOpen { model.open.remove(item.id) } else { model.open.insert(item.id) } }
+                    Button(isOpen ? t("Hide") : t("Details")) { if isOpen { model.open.remove(item.id) } else { model.open.insert(item.id) } }
                         .frame(width: 84, alignment: .trailing).disabled(item.targets.isEmpty && item.info.isEmpty)
-                        .accessibilityLabel((isOpen ? t("Masquer") : t("Détails")) + " : " + item.name)
+                        .accessibilityLabel((isOpen ? t("Hide") : t("Details")) + " : " + item.name)
                 }
             }
             if isOpen { details }
@@ -202,13 +202,13 @@ struct ItemRow: View {
                             if item.targets.count > 1 {
                                 Toggle(target.label, isOn: model.binding(target, of: item)).labelsHidden().toggleStyle(.checkbox).disabled(!item.blocked.isEmpty)
                             }
-                            Text(target.path == nil && !target.label.hasPrefix("com.apple") ? t("Commande : %@", target.label) : target.label)
+                            Text(target.path == nil && !target.label.hasPrefix("com.apple") ? t("Command: %@", target.label) : target.label)
                                 .font(.system(.callout, design: .monospaced)).textSelection(.enabled)
                             Spacer()
                             if target.kb > 0 { Text(sizeText(target.kb)).monospacedDigit().foregroundStyle(.secondary) }
                             if let path = target.path {
                                 Button("Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) }
-                                    .controlSize(.small).accessibilityLabel(t("Montrer dans le Finder") + " : " + target.label)
+                                    .controlSize(.small).accessibilityLabel(t("Show in Finder") + " : " + target.label)
                             }
                         }
                     }
@@ -246,10 +246,10 @@ struct ConfirmView: View {
         let targets = model.chosen
         VStack(alignment: .leading, spacing: 12) {
             Text(model.kind.action + (appLang == "fr" ? " ?" : "?")).font(.title2.bold())
-            Text(model.chosenKB > 0 ? t("Total : %@", sizeText(model.chosenKB)) : t("Éléments : %@", String(targets.count))).foregroundStyle(.secondary)
-            if state.dryRun { Text(t("Simulation active : rien ne sera modifié sur ton Mac.")).bold() }
-            if model.kind == .uninstall, model.app?.running == true { Label(t("L'app est ouverte : elle sera fermée avant."), systemImage: "exclamationmark.triangle.fill") }
-            if targets.contains(where: \.needsAdmin) { Label(t("macOS demandera ton mot de passe ou Touch ID."), systemImage: "lock") }
+            Text(model.chosenKB > 0 ? t("Total: %@", sizeText(model.chosenKB)) : t("Items: %@", String(targets.count))).foregroundStyle(.secondary)
+            if state.dryRun { Text(t("Simulation on: nothing will change on your Mac.")).bold() }
+            if model.kind == .uninstall, model.app?.running == true { Label(t("The app is open: it will be quit first."), systemImage: "exclamationmark.triangle.fill") }
+            if targets.contains(where: \.needsAdmin) { Label(t("macOS will ask for your password or Touch ID."), systemImage: "lock") }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 4) {
                     ForEach(targets) { target in
@@ -265,7 +265,7 @@ struct ConfirmView: View {
             .frame(height: 260).background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
             HStack {
                 Spacer()
-                Button(t("Annuler"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(t("Cancel"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(model.kind.action) { dismiss(); Task { await model.run(); state.refresh() } }.buttonStyle(.borderedProminent)
             }
             .controlSize(.large)
@@ -276,9 +276,9 @@ struct ConfirmView: View {
     private func line(_ target: Target) -> String {
         if case .setting(let id, let on) = target.op {
             let name = hiddenSettings.first { $0.id == id }.map { t($0.name) } ?? id
-            return "\(name) : \(on ? t("activé") : t("désactivé"))"
+            return "\(name) : \(on ? t("on") : t("off"))"
         }
-        return target.path == nil ? t("Commande : %@", target.label) : target.label
+        return target.path == nil ? t("Command: %@", target.label) : target.label
     }
 }
 
@@ -292,8 +292,8 @@ struct ResultBar: View {
             HStack {
                 Label(model.summary, systemImage: failed ? "exclamationmark.triangle.fill" : "checkmark.circle.fill").font(.headline)
                 Spacer()
-                if !model.outcomes.isEmpty { Button(open ? t("Masquer le détail") : t("Voir le détail")) { open.toggle() } }
-                Button(t("Fermer")) { model.summary = ""; model.outcomes = [] }
+                if !model.outcomes.isEmpty { Button(open ? t("Hide details") : t("Show details")) { open.toggle() } }
+                Button(t("Close")) { model.summary = ""; model.outcomes = [] }
             }
             if open {
                 ShortScroll(count: model.outcomes.count, limit: 5, height: 200) {

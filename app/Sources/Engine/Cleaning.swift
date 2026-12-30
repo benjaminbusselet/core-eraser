@@ -8,8 +8,8 @@ private let chromeFolders = ["com.google.chrome": "Google/Chrome", "org.chromium
                              "com.vivaldi.vivaldi": "Vivaldi", "company.thebrowser.browser": "Arc/User Data"]
 
 extension Engine {
-    private var gone: String { t("Effacé directement, sans passer par la Corbeille.") }
-    private var toTrash: String { t("Mis à la Corbeille : récupérable tant que tu ne la vides pas.") }
+    private var gone: String { t("Deleted directly, without going through the Trash.") }
+    private var toTrash: String { t("Moved to the Trash: you can put it back until you empty it.") }
 
     func browsers() -> [String] {
         appFolders.flatMap(children).filter { app in
@@ -39,13 +39,13 @@ extension Engine {
         let openKeys = Set(running.compactMap { $0.bundleIdentifier?.lowercased() })
 
         // Browsers
-        let web = [t("Caches des navigateurs"), t("Historiques des navigateurs"), t("Cookies des navigateurs")]
+        let web = [t("Browser caches"), t("Browser history"), t("Browser cookies")]
         var taken = Set<String>()
         for app in browsers() {
             let name = shortName(app), id = bundleID(app).lowercased()
-            let blocked = isRunning(app) ? t("Ouvert : ferme %@ d'abord.", name) : ""
+            let blocked = isRunning(app) ? t("Open: quit %@ first.", name) : ""
             let caches = relatedFiles(appKeys(app), folders: ["Caches", "Containers"]).filter { taken.insert($0).inserted }.compactMap(cacheTarget)
-            add("cache-\(id)", web[0], t("Caches de %@", name), t("Copies de pages web. Les sites se rechargeront un peu moins vite."), .safe,
+            add("cache-\(id)", web[0], t("%@ caches", name), t("Copies of web pages. Sites will load a little slower at first."), .safe,
                 caches, fate: gone, blocked: blocked)
             var history: [Target] = [], cookies: [Target] = []
             if let folder = chromeFolders[id] {
@@ -59,15 +59,15 @@ extension Engine {
                     cookies += ["", "-wal", "-shm"].map { "\(profile)/cookies.sqlite\($0)" }.filter(exists).map { Target(op: .trash($0)) }
                 }
             }
-            add("history-\(id)", web[1], t("Historique de %@", name), t("Tu ne retrouveras plus les pages déjà visitées. Les favoris restent."), .check,
-                history.filter { !isProtected($0.path!) }, fate: t("Une copie va à la Corbeille : vide-la pour tout effacer vraiment."), blocked: blocked)
-            add("cookies-\(id)", web[2], t("Cookies de %@", name), t("Tu seras déconnecté de tous tes sites."), .danger,
-                cookies.filter { !isProtected($0.path!) }, fate: t("Une copie va à la Corbeille : vide-la pour tout effacer vraiment."), blocked: blocked)
+            add("history-\(id)", web[1], t("%@ history", name), t("You will no longer find the pages you visited. Bookmarks stay."), .check,
+                history.filter { !isProtected($0.path!) }, fate: t("A copy goes to the Trash: empty it to really erase everything."), blocked: blocked)
+            add("cookies-\(id)", web[2], t("%@ cookies", name), t("You will be signed out of all your sites."), .danger,
+                cookies.filter { !isProtected($0.path!) }, fate: t("A copy goes to the Trash: empty it to really erase everything."), blocked: blocked)
         }
         items = web.flatMap { group in items.filter { $0.group == group } }
 
         // Caches and logs of the home folder
-        let system = t("Apps et système")
+        let system = t("Apps and system")
         let tools = ["Homebrew", "pip"]     // emptied below, by their own commands
         var appCaches: [Target] = [], appleCaches: [Target] = [], toolCaches: [Target] = []
         for path in children("\(library)/Caches") + children("\(library)/Containers") where !taken.contains(path) {
@@ -78,46 +78,46 @@ extension Engine {
             else if key.filter({ $0 == "." }).count >= 2 { appCaches.append(target) }
             else { toolCaches.append(target) }
         }
-        add("apps", system, t("Caches des apps fermées"), t("Fichiers temporaires. Ils se recréent tout seuls."), .safe, appCaches, fate: gone)
-        add("tools", system, t("Caches sans app reconnue"), t("Souvent des outils : ils devront peut-être tout retélécharger."), .check, toolCaches, fate: gone)
-        add("apple", system, t("Caches des apps Apple"), t("macOS les recrée, avec un peu de lenteur au début."), .check, appleCaches, fate: gone)
-        add("logs", system, t("Journaux"), t("Traces d'activité, utiles seulement en cas de panne."), .safe,
+        add("apps", system, t("Caches of closed apps"), t("Temporary files. They come back on their own."), .safe, appCaches, fate: gone)
+        add("tools", system, t("Caches with no known app"), t("Often tools: they may have to download everything again."), .check, toolCaches, fate: gone)
+        add("apple", system, t("Apple app caches"), t("macOS creates them again, a little slowly at first."), .check, appleCaches, fate: gone)
+        add("logs", system, t("Logs"), t("Activity traces, only useful when something breaks."), .safe,
             children("\(library)/Logs").filter { !holdsProtected($0) }.map { Target(op: .erase($0)) }, fate: gone)
-        let admin = t("Effacé directement, avec ton mot de passe ou Touch ID.")
-        add("system", system, t("Caches système"), t("Le prochain démarrage peut être plus lent."), .check,
+        let admin = t("Deleted directly, with your password or Touch ID.")
+        add("system", system, t("System caches"), t("The next startup may be slower."), .check,
             children("/Library/Caches").filter { !holdsProtected($0) && !isLocked($0) }.map { Target(op: .adminErase($0)) }, fate: admin)
         let old = Shell.run(["find", "/private/var/log", "-type", "f"]).lines.filter { $0.range(of: Engine.archivedLog, options: .regularExpression) != nil }
-        add("syslogs", system, t("Journaux système"), t("Rapports de plantage et journaux archivés."), .check,
+        add("syslogs", system, t("System logs"), t("Crash reports and archived logs."), .check,
             (children("/Library/Logs") + old).filter { !holdsProtected($0) && !isLocked($0) }.map { Target(op: .adminErase($0)) }, fate: admin)
-        add("dsstore", system, t("Fichiers .DS_Store"), t("La disposition des fenêtres du Finder sera oubliée."), .check,
+        add("dsstore", system, t(".DS_Store files"), t("The Finder will forget how windows were arranged."), .check,
             Shell.run(["find", home, "(", "-path", library, "-o", "-path", trash, "-o", "-name", "node_modules", ")", "-prune",
                        "-o", "-name", ".DS_Store", "-type", "f", "-print"]).lines.filter { !isProtected($0) }.map { Target(op: .erase($0)) }, fate: gone)
-        add("snapshots", system, t("Instantanés du disque"), t("Copies locales de Time Machine. Tu ne pourras plus revenir à ces dates."), .danger,
+        add("snapshots", system, t("Disk snapshots"), t("Local Time Machine copies. You will no longer be able to go back to these dates."), .danger,
             Shell.run(["tmutil", "listlocalsnapshots", "/"]).lines.compactMap { line in
                 line.range(of: #"\d{4}-\d{2}-\d{2}-\d{6}"#, options: .regularExpression).map { Target(op: .admin(["tmutil", "deletelocalsnapshots", String(line[$0])])) }
             }, fate: admin)
 
         // Development
-        let dev = t("Développement")
-        add("xcode", dev, "Xcode", t("Fichiers de construction. La prochaine sera plus longue."), .safe,
+        let dev = t("Development")
+        add("xcode", dev, "Xcode", t("Build files. The next build will take longer."), .safe,
             children("\(library)/Developer/Xcode/DerivedData").filter { !holdsProtected($0) }.map { Target(op: .erase($0)) }, fate: gone)
-        let byTool = t("L'outil choisit lui-même les fichiers à effacer.")
+        let byTool = t("The tool itself chooses which files to delete.")
         for (tool, folder, command) in [("npm", npmCache() + "/_cacache", ["npm", "cache", "clean", "--force"]),
                                         ("pip", pipCache(), ["pip3", "cache", "purge"])] where !folder.isEmpty && isFolder(folder) && !holdsProtected(folder) {
-            add(tool, dev, tool, t("Paquets déjà installés, gardés en double."), .safe, [Target(op: .command(command), kb: diskSizes([folder])[folder] ?? 0)],
-                fate: byTool, info: [t("Dossier vidé : %@", tilde(folder))])
+            add(tool, dev, tool, t("Spare copies of packages already installed."), .safe, [Target(op: .command(command), kb: diskSizes([folder])[folder] ?? 0)],
+                fate: byTool, info: [t("Folder emptied: %@", tilde(folder))])
         }
         if Shell.find("brew") != nil {
             let plan = Shell.run(["brew", "cleanup", "-s", "--prune=all", "--dry-run"]).lines
             let files = plan.filter { $0.hasPrefix("Would remove: ") }.map { tilde(String($0.dropFirst(14))) }
             let kb = files.compactMap(Engine.homebrewSize).reduce(0, +)
             if !files.isEmpty {
-                add("brew", dev, "Homebrew", t("Téléchargements et anciennes versions des paquets."), .safe,
+                add("brew", dev, "Homebrew", t("Downloads and old package versions."), .safe,
                     [Target(op: .command(["brew", "cleanup", "-s", "--prune=all"]), kb: kb)], fate: byTool, info: files)
             }
             let unused = Shell.run(["brew", "autoremove", "--dry-run"]).lines.filter { !$0.hasPrefix("==>") }
             if !unused.isEmpty {
-                add("autoremove", dev, t("Dépendances Homebrew inutiles"), t("Installées pour un paquet que tu n'as plus."), .check,
+                add("autoremove", dev, t("Unused Homebrew dependencies"), t("Installed for a package you no longer have."), .check,
                     [Target(op: .command(["brew", "autoremove"]))], fate: byTool, info: unused)
             }
         }
@@ -125,15 +125,15 @@ extension Engine {
             let data = FileManager.default.contents(atPath: "\(folder)/package.json") ?? Data()
             let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
             let names = (json?["_npx"] as? [String: Any])?["packages"] as? [String] ?? []
-            add(folder, dev, "npx : " + (names.isEmpty ? "?" : names.joined(separator: " ")), t("Outil téléchargé par npx. Il le sera de nouveau au besoin."), .check,
-                [Target(op: .npx(folder))], fate: gone, blocked: isUsed(folder) ? t("En cours d'utilisation") : "")
+            add(folder, dev, "npx : " + (names.isEmpty ? "?" : names.joined(separator: " ")), t("Tool downloaded by npx. It will be downloaded again if needed."), .check,
+                [Target(op: .npx(folder))], fate: gone, blocked: isUsed(folder) ? t("In use") : "")
         }
 
         // Terminal
         let sessions = children("\(home)/.zsh_sessions").map { Target(op: .trash($0)) }
         let zsh = "\(home)/.zsh_history"
         let commands = exists(zsh) && (FileManager.default.contents(atPath: zsh)?.isEmpty == false) ? [Target(op: .zshHistory(zsh))] : []
-        add("zsh", t("Terminal"), t("Historique du terminal"), t("Ferme le Terminal avant, sinon il réécrit l'historique en quittant."), .check,
+        add("zsh", t("Terminal"), t("Terminal history"), t("Quit Terminal first, or it writes the history back when it closes."), .check,
             (commands + sessions).filter { !isProtected($0.path!) }, fate: toTrash)
 
         // Sizes, all at once
@@ -188,9 +188,9 @@ extension Engine {
 
     func clearFirefoxHistory(_ path: String) -> String? {
         guard Engine.isClean(path), path.hasPrefix("\(library)/Application Support/Firefox/Profiles/"), path.hasSuffix("/places.sqlite"),
-              !holdsProtected(path) else { return t("Chemin refusé") }
+              !holdsProtected(path) else { return t("Path refused") }
         var db: OpaquePointer?
-        guard sqlite3_open_v2(path, &db, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK else { sqlite3_close(db); return t("Base illisible. Firefox est-il fermé ?") }
+        guard sqlite3_open_v2(path, &db, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK else { sqlite3_close(db); return t("Unreadable database. Is Firefox closed?") }
         defer { sqlite3_close(db) }
         sqlite3_exec(db, "PRAGMA wal_checkpoint(TRUNCATE)", nil, nil, nil)
         do {
@@ -206,7 +206,7 @@ extension Engine {
         """
         var problem: UnsafeMutablePointer<CChar>?
         guard sqlite3_exec(db, orders, nil, nil, &problem) != SQLITE_OK else { return nil }
-        let text = problem.map { String(cString: $0) } ?? t("Échec")
+        let text = problem.map { String(cString: $0) } ?? t("Failed")
         sqlite3_free(problem)
         sqlite3_exec(db, "ROLLBACK", nil, nil, nil)
         return text
