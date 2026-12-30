@@ -28,7 +28,7 @@
 - [x] Run actions needing administrator rights through the macOS prompt (password or Touch ID), instead of printing commands
 - [x] Fix mixed languages: plug-in types, system extension states, size units in the app
 
-## 0.6.0
+## 1.0.0
 - [x] App rewritten in Swift, script removed (details in the [changelog](CHANGELOG.md))
 - [x] Updates: a Homebrew app that updated itself is not reported as outdated
 - [x] Leftovers: scan automatically when the screen opens

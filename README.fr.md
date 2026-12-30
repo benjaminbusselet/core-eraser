@@ -5,7 +5,7 @@ Une alternative légère et lisible à OnyX et Pearcleaner.
 
 [English version](README.md)
 
-> État : **0.6.0** (bêta). Testé sur macOS 27.3.1 (puce Apple). Commence par activer Simulation.
+> État : **1.0.0**. Testé sur macOS 27.3.1 (puce Apple). Commence par activer Simulation.
 
 ## Ce qu'elle fait
 

@@ -5,7 +5,7 @@ A lightweight, readable alternative to OnyX and Pearcleaner.
 
 [Version française](README.fr.md)
 
-> Status: **0.6.0** (beta). Tested on macOS 27.3.1 (Apple silicon). Turn on Simulation first.
+> Status: **1.0.0**. Tested on macOS 27.3.1 (Apple silicon). Turn on Simulation first.
 
 ## What it does
 
