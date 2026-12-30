@@ -1,13 +1,23 @@
-# Vérification automatique à chaque envoi : shellcheck puis tests, sur une machine macOS de GitHub
+# À chaque envoi : shellcheck, tests, puis construction de l'app, sur un seul Mac de GitHub (ils sont parfois rares).
+# Sur un tag v*, l'app est jointe à la release, seulement si tout a réussi.
 name: CI
 
 on:
   push:
+    paths-ignore: ["**.md", LICENSE]
   pull_request:
+    paths-ignore: ["**.md", LICENSE]
+
+# Un envoi plus récent sur la même branche remplace l'essai en cours
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
     runs-on: macos-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - name: Install shellcheck
@@ -16,14 +26,6 @@ jobs:
         run: shellcheck -s bash build-app.sh sign-setup.sh tests/run-tests.sh
       - name: Tests
         run: tests/run-tests.sh
-
-  # Construit l'app ; sur un tag v*, la joint à la release (créée si besoin)
-  app:
-    runs-on: macos-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
       - name: Build
         run: ./build-app.sh
       - name: Zip
