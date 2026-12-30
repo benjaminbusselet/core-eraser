@@ -254,6 +254,7 @@ func liveServices() {
     h.file("Library/Preferences/com.test.copie-script.plist"); h.file("Library/Preferences/com.test.copie.plist"); h.file("Library/Preferences/com.test.mort.plist")
     let state = h.folder("Library/Application Support/CoreEraserCopie"), dead = h.folder("Library/Application Support/CoreEraserMort")
     for path in [state, dead] { setxattr(path, "com.apple.provenance", "x", 1, 0, 0) }
+    check("services : script de l'utilisateur jamais dit « app absente »", e.services().first { $0.name == "com.test.copie-script" }?.group == t("Origine inconnue"))
     let left = Set(e.leftovers().flatMap(\.targets).compactMap(\.path))
     check("restes : script et app lancés au démarrage gardés", exists(app) && !left.contains { $0.contains("com.test.copie") })
     check("restes : dossier d'une app lancée au démarrage gardé", !left.contains(state) && left.contains(dead))

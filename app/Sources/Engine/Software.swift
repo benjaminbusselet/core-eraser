@@ -204,7 +204,10 @@ extension Engine {
                 .first { $0.trimmingCharacters(in: .whitespaces).hasPrefix("state = ") } ?? ""
             let status = state.isEmpty ? t("Non chargé") : state.hasSuffix("= running") ? t("En marche") : t("En attente")
             let lost = !program.hasPrefix("/") ? false : !exists(program)
-            let (group, risk) = describe(owner(label, program, apps))
+            // Programme rangé hors des dossiers d'outils d'apps (ex : script de l'utilisateur) : rien ne dit que son app est absente
+            let own = Engine.livePrograms(info).contains { !$0.hasPrefix("/Library/") && !$0.hasPrefix(library + "/") }
+            let found = owner(label, program, apps)
+            let (group, risk) = describe(found == .missing && own ? .unknown : found)
             return Item(id: path, group: group, name: label.isEmpty ? shortName(path) : label,
                         desc: lost ? t("%@. Son programme n'existe plus : il ne sert à rien.", status) : t("%@. Le retirer peut arrêter une fonction de son app.", status),
                         risk: lost ? .safe : risk, targets: [Target(op: .service(path, label))], fate: movedFate(path),
