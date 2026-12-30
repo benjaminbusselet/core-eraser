@@ -9,7 +9,7 @@ struct Reading: Identifiable {
 }
 
 struct DiskSpace {
-    var total = 0, free = 0         // en Ko
+    var total = 0, free = 0         // in KB
     var used: Int { total - free }
 }
 
@@ -220,7 +220,7 @@ extension Engine {
         relaunch.filter { !$0.isEmpty }.forEach { Shell.run(["killall", $0]) }
     }
 
-    // MARK: surveillances
+    // MARK: watches
 
     /// launchd starts the app itself when one of these folders changes: it has Full Disk Access.
     enum Watch: String, CaseIterable { case trash = "sentinel", startup }

@@ -111,7 +111,7 @@ final class ListModel: ObservableObject {
     @Published var sort = SortOrder.size
     @Published var loading = false
     @Published var scanned = false
-    @Published var step = ""                // cible en cours de traitement
+    @Published var step = ""                // target being processed
     @Published var outcomes: [Outcome] = []
     @Published var summary = ""
     @Published var warning = ""
@@ -122,7 +122,7 @@ final class ListModel: ObservableObject {
 
     init(kind: ListKind, engine: Engine) { self.kind = kind; self.engine = engine }
 
-    // MARK: analyse
+    // MARK: scan
 
     func scan() async {
         scanNumber += 1

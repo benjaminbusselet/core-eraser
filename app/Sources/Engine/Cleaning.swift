@@ -38,7 +38,7 @@ extension Engine {
         let running = NSWorkspace.shared.runningApplications
         let openKeys = Set(running.compactMap { $0.bundleIdentifier?.lowercased() })
 
-        // Navigateurs
+        // Browsers
         let web = [t("Caches des navigateurs"), t("Historiques des navigateurs"), t("Cookies des navigateurs")]
         var taken = Set<String>()
         for app in browsers() {

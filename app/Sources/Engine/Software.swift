@@ -99,7 +99,7 @@ extension Engine {
         return search.matches(in: xml, range: NSRange(xml.startIndex..., in: xml)).compactMap { Range($0.range(at: 1), in: xml).map { String(xml[$0]) } }
     }
 
-    // MARK: partie Intel
+    // MARK: Intel part
 
     struct Slice { let offset: Int, size: Int, isArm: Bool, isIntel: Bool }
 

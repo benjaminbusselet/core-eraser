@@ -9,12 +9,12 @@ enum Risk: Int, Comparable {
 /// Exact action on a target. The app knows no others; Engine.perform checks each one before acting.
 enum Op: Hashable {
     case trash(String)              // to the Trash
-    case erase(String)              // effacement direct (caches, journaux, .DS_Store)
+    case erase(String)              // direct deletion (caches, logs, .DS_Store)
     case eraseContents(String)      // empties the "Caches" folder of a container, without deleting it
     case adminErase(String)         // direct deletion with administrator rights
     case npx(String)                // folder of an npx tool
     case firefoxHistory(String)     // visits deleted, bookmarks kept
-    case zshHistory(String)         // Corbeille, puis fichier vide
+    case zshHistory(String)         // to the Trash, then an empty file
     case thin(String)               // removes the Intel part of an app
     case service(String, String)    // file, name of the service
     case systemExtension(String)

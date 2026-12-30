@@ -135,7 +135,7 @@ final class Engine: @unchecked Sendable {
         }
     }
 
-    /// Commandes ordinaires que l'app peut lancer.
+    /// Ordinary commands that the app may run.
     func commandAllowed(_ args: [String]) -> Bool {
         let known: [[String]] = [["brew", "upgrade"], ["brew", "uninstall", "--cask"], ["brew", "reinstall", "--cask"], ["brew", "autoremove"],
                                  ["brew", "cleanup"], ["npm", "cache", "clean"], ["pip3", "cache", "purge"],
@@ -306,7 +306,7 @@ final class Engine: @unchecked Sendable {
         return results
     }
 
-    // MARK: service de surveillance
+    // MARK: watch service
 
     func serviceDomain(_ path: String) -> String { path.hasPrefix("/Library/LaunchDaemons/") ? "system" : "gui/\(getuid())" }
 
