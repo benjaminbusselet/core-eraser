@@ -311,8 +311,8 @@ func intel() {
     // Rights reserved for the vendor: with a local signature, macOS would refuse to start the app
     guard Shell.run(["clang", "-arch", "arm64", "-arch", "x86_64", source, "-o", program]).ok else { return check("second build of a universal app", false) }
     Shell.run(["codesign", "--force", "--sign", "-", app])
-    check("app without reserved rights offered", h.engine.intelApps().contains { $0.id == app })
-    func untouched() -> Bool { !h.engine.intelApps().contains { $0.id == app } && h.engine.thin(app).problem != nil && Engine.slices(program).count == 2 }
+    check("app without reserved rights offered", h.engine.intelItem(app) != nil)
+    func untouched() -> Bool { h.engine.intelItem(app) == nil && h.engine.thin(app).problem != nil && Engine.slices(program).count == 2 }
     let rights = h.file("rights.plist", "<plist version=\"1.0\"><dict><key>com.apple.developer.team-identifier</key><string>TEST</string></dict></plist>")
     check("signature with a reserved right", Shell.run(["codesign", "--force", "--entitlements", rights, "--sign", "-", app]).ok)
     check("reserved right: app neither offered nor changed", untouched())

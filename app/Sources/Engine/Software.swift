@@ -138,17 +138,20 @@ extension Engine {
     func intelApps() -> [Item] {
         var arm: Int32 = 0, size = MemoryLayout<Int32>.size
         guard sysctlbyname("hw.optional.arm64", &arm, &size, nil, 0) == 0, arm == 1 else { return [] }
-        return removableApps().compactMap { app in
-            var info = stat()
-            // Those from the App Store belong to the system
-            guard lstat(app, &info) == 0, info.st_uid == getuid(), !holdsProtected(app) else { return nil }
-            let files = universalFiles(app)
-            let kb = files.reduce(0) { $0 + $1.intel.size } / 1024
-            guard kb >= 1024, !Engine.needsVendorSignature(app) else { return nil }
-            return Item(id: app, group: t("Apps concerned"), name: shortName(app), desc: t("Its signature changes: its updates may fail."), risk: .danger,
-                        targets: [Target(op: .thin(app), kb: kb)], fate: t("App changed in place. A full copy goes to the Trash first."),
-                        blocked: isRunning(app) ? t("Open: quit %@ first.", shortName(app)) : "", info: files.map { tilde($0.path) })
-        }
+        return removableApps().compactMap(intelItem)
+    }
+
+    /// Row of one app, or nil if its Intel part cannot be removed.
+    func intelItem(_ app: String) -> Item? {
+        var info = stat()
+        // Those from the App Store belong to the system
+        guard lstat(app, &info) == 0, info.st_uid == getuid(), !holdsProtected(app) else { return nil }
+        let files = universalFiles(app)
+        let kb = files.reduce(0) { $0 + $1.intel.size } / 1024
+        guard kb >= 1024, !Engine.needsVendorSignature(app) else { return nil }
+        return Item(id: app, group: t("Apps concerned"), name: shortName(app), desc: t("Its signature changes: its updates may fail."), risk: .danger,
+                    targets: [Target(op: .thin(app), kb: kb)], fate: t("App changed in place. A full copy goes to the Trash first."),
+                    blocked: isRunning(app) ? t("Open: quit %@ first.", shortName(app)) : "", info: files.map { tilde($0.path) })
     }
 
     func thin(_ app: String) -> (problem: String?, note: String) {
