@@ -127,6 +127,14 @@ extension Engine {
         }
     }
 
+    /// Rights that macOS grants only with the vendor's signature: with a local one, it refuses to start the app.
+    static func needsVendorSignature(_ app: String) -> Bool {
+        let names = FileManager.default.enumerator(atPath: app)?.lazy.compactMap { $0 as? String }
+        if names?.contains(where: { $0.hasSuffix("embedded.provisionprofile") }) == true { return true }
+        let rights = Shell.run(["codesign", "-d", "--entitlements", "-", "--xml", app]).out
+        return ["com.apple.application-identifier", "com.apple.developer."].contains { rights.contains($0) }
+    }
+
     func intelApps() -> [Item] {
         var arm: Int32 = 0, size = MemoryLayout<Int32>.size
         guard sysctlbyname("hw.optional.arm64", &arm, &size, nil, 0) == 0, arm == 1 else { return [] }
@@ -136,7 +144,7 @@ extension Engine {
             guard lstat(app, &info) == 0, info.st_uid == getuid(), !holdsProtected(app) else { return nil }
             let files = universalFiles(app)
             let kb = files.reduce(0) { $0 + $1.intel.size } / 1024
-            guard kb >= 1024 else { return nil }
+            guard kb >= 1024, !Engine.needsVendorSignature(app) else { return nil }
             return Item(id: app, group: t("Apps concerned"), name: shortName(app), desc: t("Its signature changes: its updates may fail."), risk: .danger,
                         targets: [Target(op: .thin(app), kb: kb)], fate: t("App changed in place. A full copy goes to the Trash first."),
                         blocked: isRunning(app) ? t("Open: quit %@ first.", shortName(app)) : "", info: files.map { tilde($0.path) })
@@ -145,6 +153,7 @@ extension Engine {
 
     func thin(_ app: String) -> (problem: String?, note: String) {
         guard Engine.isClean(app), removableApps().contains(app), !holdsProtected(app), !isRunning(app) else { return (t("Path refused"), "") }
+        guard !Engine.needsVendorSignature(app) else { return (t("Refused: this app only starts with its vendor's signature."), "") }
         let stamp = DateFormatter()
         stamp.locale = Locale(identifier: "en_US_POSIX"); stamp.dateFormat = "yyyyMMdd-HHmmss"
         let backup = "\(trash)/\(shortName(app)) (\(t("copy")) \(stamp.string(from: Date()))).app"

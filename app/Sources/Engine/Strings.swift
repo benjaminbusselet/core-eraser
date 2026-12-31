@@ -120,6 +120,7 @@ let french: [String: String] = [
     "App changed in place. A full copy goes to the Trash first.": "App modifiée sur place. Une copie complète va d'abord à la Corbeille.",
     "copy": "copie",
     "Copy failed: nothing changed.": "Copie impossible : rien modifié.",
+    "Refused: this app only starts with its vendor's signature.": "Refusé : cette app ne démarre qu'avec la signature de son éditeur.",
     "Copy in the Trash: %@": "Copie dans la Corbeille : %@",
     "Failed: the original app was put back.": "Échec : l'app d'origine a été remise.",
     "Failed: the original app is in the Trash (%@).": "Échec : l'app d'origine est dans la Corbeille (%@).",
